@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>VPPCOE&VA — Campus Map & Wayfinding</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/src/styles.css" />
+</head>
+<body class="theme-light">
+  <div id="app">
+    <!-- Clean Simple Header -->
+    <header class="topbar">
+      <div class="brand-lockup" id="brandHome" title="VPPCOE&VA Campus Map">
+        <div id="headerLogo" class="brand-logo-wrap"></div>
+        <div class="brand-text">
+          <div class="brand-title">VPPCOE&amp;VA</div>
+          <div class="brand-sub">Campus Map &amp; Sign System</div>
+        </div>
+      </div>
+
+      <nav class="mode-switcher" role="tablist" aria-label="Views">
+        <button class="mode-tab active" data-view="campus3d" role="tab" aria-selected="true">
+          <span class="tab-num">1</span>
+          <span class="tab-label">3D Map</span>
+        </button>
+        <button class="mode-tab" data-view="handshake" role="tab" aria-selected="false">
+          <span class="tab-num">2</span>
+          <span class="tab-label">Signs &amp; Phone QR</span>
+        </button>
+      </nav>
+
+      <div class="topbar-actions">
+        <button id="themeToggle" class="icon-btn" title="Switch Light or Dark Mode" aria-label="Toggle theme">
+          <span class="theme-icon">☾</span>
+          <span class="theme-label">Dark</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- View 1: Interactive 3D Campus Map -->
+    <main id="view-campus3d" class="view active">
+      <div id="campus3d-canvas-wrap" class="canvas-stage"></div>
+
+      <!-- Simple Left Panel -->
+      <aside class="hud-sidebar glass-panel">
+        <div class="hud-section">
+          <div class="hud-heading"><span>WHERE DO YOU WANT TO GO?</span></div>
+          <input type="text" id="destSearch" class="hud-input" placeholder="Search room or place..." autocomplete="off" />
+          <select id="destSelect" class="hud-select" aria-label="Pick a destination"></select>
+        </div>
+
+        <div class="hud-section">
+          <div class="hud-heading">
+            <span>PICK A ROUTE</span>
+            <span id="routeBadge" class="route-pill standard">NORMAL</span>
+          </div>
+          <div class="route-toggle" role="group" aria-label="Route choice">
+            <button id="btnRouteStandard" class="rt-btn active" data-mode="standard">
+              <span class="rt-dot standard"></span> Normal
+            </button>
+            <button id="btnRouteAccess" class="rt-btn" data-mode="accessible">
+              <span class="rt-dot access"></span> Ramp &amp; Lift
+            </button>
+          </div>
+          <div id="routeMetrics" class="route-metrics"></div>
+          <div class="sim-controls-row">
+            <button id="btnWalkRoute" class="primary-btn">
+              <span>▶ Walk There</span>
+            </button>
+            <button id="btnScanQR" class="secondary-btn">
+              <span>▣ Scan QR</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="hud-section">
+          <div class="hud-heading">
+            <span>FLOOR</span>
+            <span id="activeFloorTag" class="badge-mono">ALL</span>
+          </div>
+          <div id="floorPills" class="floor-pills"></div>
+          <button id="btnFloorTour" class="secondary-btn sm" style="width:100%;">
+            <span>▶ Animate All Floors</span>
+          </button>
+          <div class="explode-row">
+            <label for="explodeSlider">Spread Floors</label>
+            <input type="range" id="explodeSlider" min="0" max="100" value="0" />
+          </div>
+        </div>
+
+        <div class="hud-section legend-section">
+          <div class="hud-heading"><span>COLOR KEY</span></div>
+          <div id="deptLegend" class="legend-grid"></div>
+        </div>
+      </aside>
+
+      <!-- Right: Direct Building Visit Buttons & Mini Map -->
+      <div class="hud-right-stack">
+        <div class="cam-presets glass-panel" role="group" aria-label="Visit any building">
+          <button class="cam-chip active" data-cam="iso">All Campus</button>
+          <button class="cam-chip" data-cam="eng">Engineering</button>
+          <button class="cam-chip" data-cam="arts">Visual Arts</button>
+          <button class="cam-chip" data-cam="admin">Admin &amp; Food</button>
+          <button class="cam-chip" data-cam="gate">Gate</button>
+          <button class="cam-chip" data-cam="top">Top Map</button>
+          <span class="cam-divider"></span>
+          <button class="cam-chip" id="rotLeftBtn" title="Rotate Left">↺</button>
+          <button class="cam-chip" id="rotRightBtn" title="Rotate Right">↻</button>
+          <button class="cam-chip" id="zoomInBtn" title="Zoom In">+</button>
+          <button class="cam-chip" id="zoomOutBtn" title="Zoom Out">−</button>
+        </div>
+
+        <div class="minimap-card glass-panel">
+          <div class="minimap-head">
+            <span>MAP</span>
+            <span id="avatarCoords" class="badge-mono">GATE</span>
+          </div>
+          <canvas id="minimapCanvas" width="184" height="148"></canvas>
+        </div>
+      </div>
+
+      <!-- Friendly Mouse Control Hint -->
+      <div class="mouse-help glass-panel">
+        <span><b>Drag</b> to spin 360°</span>
+        <span class="mh-sep">·</span>
+        <span><b>Scroll</b> to zoom</span>
+        <span class="mh-sep">·</span>
+        <span><b>Click ground</b> to walk</span>
+        <span class="mh-sep">·</span>
+        <span><b>Click building</b> for rooms</span>
+      </div>
+
+      <!-- Quick Status Toast -->
+      <div id="simToast" class="sim-toast glass-panel hidden"></div>
+
+      <!-- Simple Building / Room Info Card -->
+      <div id="buildingCard" class="building-card glass-panel hidden" role="dialog" aria-label="Rooms info">
+        <button id="closeBuildingCard" class="card-close" aria-label="Close">×</button>
+        <div id="buildingCardContent"></div>
+      </div>
+    </main>
+
+    <!-- View 2: Signs & Phone QR -->
+    <main id="view-handshake" class="view">
+      <div class="hs-shell">
+        <div class="hs-toolbar glass-panel">
+          <div class="hs-tabs" role="tablist" aria-label="Sign Types">
+            <button class="hs-tab active" data-template="gateway">Main Gate</button>
+            <button class="hs-tab" data-template="building">Building Entry</button>
+            <button class="hs-tab" data-template="directory">Floor List</button>
+            <button class="hs-tab" data-template="emergency">Ramp &amp; Safety</button>
+          </div>
+          <div class="hs-actions">
+            <span id="hsStatusChip" class="hs-status">Synced</span>
+            <button id="hsReplayBtn" class="primary-btn sm">⟳ Scan Again</button>
+          </div>
+        </div>
+
+        <div class="hs-stage">
+          <div class="hs-side hs-physical-side">
+            <div class="stage-caption">CAMPUS SIGN</div>
+            <div class="totem-perspective">
+              <div id="physicalTotem" class="totem-3d"></div>
+            </div>
+          </div>
+
+          <div class="hs-bridge">
+            <svg class="bridge-svg" viewBox="0 0 140 260" fill="none" xmlns="http://www.w3.org/2000/svg">
+              <path id="bridgePath" d="M8 145 C 50 145, 70 65, 132 130" stroke="url(#bridgeGrad)" stroke-width="3" stroke-dasharray="6 6" />
+              <circle id="bridgePacket" r="6" fill="#2DD4BF" opacity="0">
+                <animateMotion dur="0.9s" repeatCount="indefinite" path="M8 145 C 50 145, 70 65, 132 130" />
+              </circle>
+              <defs>
+                <linearGradient id="bridgeGrad" x1="0" y1="0" x2="140" y2="0" gradientUnits="userSpaceOnUse">
+                  <stop offset="0%" stop-color="#0D9488"/>
+                  <stop offset="50%" stop-color="#2563EB"/>
+                  <stop offset="100%" stop-color="#F97316"/>
+                </linearGradient>
+              </defs>
+            </svg>
+            <div id="bridgeBadge" class="bridge-pill glass-panel">Scan QR</div>
+          </div>
+
+          <div class="hs-side hs-mobile-side">
+            <div class="stage-caption">YOUR PHONE</div>
+            <div class="phone-frame">
+              <div class="phone-notch"></div>
+              <div id="mobileScreen" class="phone-screen"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>
