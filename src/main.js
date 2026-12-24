@@ -52,15 +52,4 @@ campus3dApi = initCampus3D({
   },
 });
 
-// Theme Toggle (Dark / Light)
-const themeToggle = document.getElementById('themeToggle');
-themeToggle.addEventListener('click', () => {
-  const toLight = !document.body.classList.contains('theme-light');
-  document.body.classList.toggle('theme-light', toLight);
-  document.body.classList.toggle('theme-dark', !toLight);
-  themeToggle.querySelector('.theme-icon').textContent = toLight ? '☾' : '☀';
-  themeToggle.querySelector('.theme-label').textContent = toLight ? 'Dark' : 'Light';
-  if (campus3dApi) campus3dApi.setTheme(toLight);
-});
-
 switchView('campus3d');
