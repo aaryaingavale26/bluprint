@@ -52,4 +52,18 @@ campus3dApi = initCampus3D({
   },
 });
 
+// Collapsible left controls panel toggle (starts hidden for clean blueprint animation)
+const hudSidebar = document.getElementById('hudSidebar');
+const sidebarToggleBtn = document.getElementById('sidebarToggleBtn');
+if (hudSidebar && sidebarToggleBtn) {
+  sidebarToggleBtn.addEventListener('click', () => {
+    const isCollapsed = hudSidebar.classList.toggle('collapsed');
+    const isOpen = !isCollapsed;
+    sidebarToggleBtn.classList.toggle('is-open', isOpen);
+    sidebarToggleBtn.setAttribute('aria-expanded', String(isOpen));
+    sidebarToggleBtn.setAttribute('title', isOpen ? 'Hide Controls' : 'Show Controls');
+    sidebarToggleBtn.setAttribute('aria-label', isOpen ? 'Hide controls panel' : 'Show controls panel');
+  });
+}
+
 switchView('campus3d');

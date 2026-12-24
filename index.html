@@ -44,8 +44,8 @@
     <main id="view-campus3d" class="view active">
       <div id="campus3d-canvas-wrap" class="canvas-stage"></div>
 
-      <!-- Simple Left Panel -->
-      <aside class="hud-sidebar glass-panel">
+      <!-- Collapsible Left Panel (starts hidden behind arrow toggle) -->
+      <aside id="hudSidebar" class="hud-sidebar glass-panel collapsed">
         <div class="hud-section">
           <div class="hud-heading"><span>WHERE DO YOU WANT TO GO?</span></div>
           <input type="text" id="destSearch" class="hud-input" placeholder="Search room or place..." autocomplete="off" />
@@ -96,6 +96,11 @@
           <div id="deptLegend" class="legend-grid"></div>
         </div>
       </aside>
+
+      <!-- Arrow Toggle Button for Left Panel -->
+      <button id="sidebarToggleBtn" class="sidebar-toggle-btn glass-panel" title="Show Controls" aria-label="Show controls panel" aria-expanded="false">
+        <span class="stb-arrow">›</span>
+      </button>
 
       <!-- Right: Direct Building Visit Buttons & Mini Map -->
       <div class="hud-right-stack">

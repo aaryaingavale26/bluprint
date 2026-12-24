@@ -224,7 +224,7 @@ export function initCampus3D({ onOpenHandshake }) {
   controls.maxPolarAngle = Math.PI * 0.47;
   controls.minDistance = 8;
   controls.maxDistance = 100;
-  controls.target.set(-1.5, 3.0, 2.5);
+  controls.target.set(0.0, 3.0, 2.5);
   controls.update();
 
   let camGoalPos = null;
