@@ -547,8 +547,8 @@ export function initCampus3D({ onOpenHandshake }) {
     }
     rooms.forEach((r) => {
       const roomH = FLOOR_HEIGHT - 0.32;
-      const wallMat = new THREE.MeshStandardMaterial({ color: CAT_COLORS[r.cat] || CAT_COLORS.eng, roughness: 0.56 });
-      const topMat = new THREE.MeshStandardMaterial({ map: createRoomLabelTexture(r.no, r.label, r.cat), roughness: 0.75 });
+      const wallMat = new THREE.MeshStandardMaterial({ color: CAT_COLORS[r.cat] || CAT_COLORS.eng, roughness: 0.56, transparent: true, opacity: 1 });
+      const topMat = new THREE.MeshStandardMaterial({ map: createRoomLabelTexture(r.no, r.label, r.cat), roughness: 0.75, transparent: true, opacity: 1 });
       const box = new THREE.Mesh(new THREE.BoxGeometry(r.w, roomH, r.d), [wallMat, wallMat, topMat, slabMat, wallMat, wallMat]);
       box.position.set(r.u, roomH / 2 + 0.14, r.v);
       box.castShadow = true; box.receiveShadow = true;
@@ -853,13 +853,69 @@ export function initCampus3D({ onOpenHandshake }) {
   });
   explodeSlider.addEventListener('input', (e) => { explodeAmount = Number(e.target.value) / 100; updateFloorVisuals(); });
 
-  deptLegend.innerHTML = [
-    { name: 'Engineering / Labs', sub: 'Classrooms & Workshop', color: '#93B7F5' },
-    { name: 'Visual Arts', sub: 'Applied & Fine Art Studios', color: '#F7B48D' },
-    { name: 'Admin & Amenities', sub: 'Offices, Library & Canteen', color: '#8AD0C6' },
-    { name: 'Lift & Ramp', sub: 'Lifts 1–2, Ramp (004)', color: '#98D8B2' },
-    { name: 'Stairs & Utilities', sub: 'Stairs, Toilets, Gen, Pump', color: '#CBD5E1' },
-  ].map((d) => `<div class="legend-item"><span class="legend-dot" style="background:${d.color};"></span><div class="legend-text"><strong>${d.name}</strong><span>${d.sub}</span></div></div>`).join('');
+  let activeCatFilter = null;
+
+  const legendDefs = [
+    { id: 'eng', name: 'Engineering / Labs', sub: 'Classrooms & Workshop', color: '#93B7F5', border: '#5B84D7', defaultFloor: '1' },
+    { id: 'arts', name: 'Visual Arts', sub: 'Applied & Fine Art Studios', color: '#F7B48D', border: '#E28A5B', defaultFloor: '4' },
+    { id: 'admin', name: 'Admin & Amenities', sub: 'Offices, Library & Canteen', color: '#8AD0C6', border: '#4EA599', defaultFloor: 'G' },
+    { id: 'access', name: 'Lift & Ramp', sub: 'Lifts 1–2, Ramp (004)', color: '#98D8B2', border: '#58B080', defaultFloor: 'G' },
+    { id: 'util', name: 'Stairs & Utilities', sub: 'Stairs, Toilets, Gen, Pump', color: '#CBD5E1', border: '#64748B', defaultFloor: 'G' },
+  ];
+
+  function applyCatFilter() {
+    clickableRooms.forEach((box) => {
+      const match = !activeCatFilter || box.userData.cat === activeCatFilter;
+      const mats = Array.isArray(box.material) ? box.material : [box.material];
+      mats.forEach((m, idx) => {
+        if (idx === 3) return; // keep underside slab solid
+        m.opacity = match ? 1 : 0.18;
+      });
+    });
+    deptLegend.querySelectorAll('.legend-item').forEach((el) => {
+      const on = el.dataset.cat === activeCatFilter;
+      const def = legendDefs.find((d) => d.id === el.dataset.cat);
+      el.classList.toggle('active', on);
+      el.style.borderColor = on ? def.border : '';
+      el.style.background = on ? `${def.color}38` : '';
+    });
+  }
+
+  deptLegend.innerHTML = legendDefs.map((d) => `
+    <div class="legend-item" data-cat="${d.id}" role="button" tabindex="0" title="Click to highlight ${d.name} rooms">
+      <span class="legend-dot" style="background:${d.color};"></span>
+      <div class="legend-text"><strong>${d.name}</strong><span>${d.sub}</span></div>
+    </div>
+  `).join('');
+
+  deptLegend.querySelectorAll('.legend-item').forEach((el) => {
+    const activate = () => {
+      stopFloorTour();
+      const cat = el.dataset.cat;
+      const def = legendDefs.find((d) => d.id === cat);
+      if (activeCatFilter === cat) {
+        activeCatFilter = null;
+        applyCatFilter();
+        showToast('Showing all room colors');
+        return;
+      }
+      activeCatFilter = cat;
+      if (cat === 'access') {
+        routeMode = 'accessible';
+        btnAcc.classList.add('active');
+        btnStd.classList.remove('active');
+      }
+      // Always open the best showcase floor if currently on exterior Full View
+      const targetFloor = activeFloor === 'ALL' ? def.defaultFloor : activeFloor;
+      setFloor(targetFloor, true);
+      applyCatFilter();
+      showToast(`Highlighted: ${def.name} (click again to clear)`);
+    };
+    el.addEventListener('click', activate);
+    el.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); activate(); }
+    });
+  });
 
   // Camera Views
   const CAM_PRESETS = {

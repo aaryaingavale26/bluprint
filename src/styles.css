@@ -676,6 +676,11 @@ kbd {
   transform: translateX(2px);
 }
 
+.legend-item.active {
+  font-weight: 700;
+  transform: translateX(3px);
+}
+
 .legend-dot {
   width: 10px;
   height: 10px;
