@@ -169,8 +169,8 @@ export function initCampus3D({ onOpenHandshake }) {
   scene.fog = new THREE.FogExp2(0xeef2f7, 0.0032);
 
   const camera = new THREE.PerspectiveCamera(38, wrap.clientWidth / Math.max(1, wrap.clientHeight), 0.5, 280);
-  // Centered elevated view showing the exact A-Wing / B-Wing / Open-to-Sky L-shape!
-  camera.position.set(10, 44, 48);
+  // Centered elevated view showing the exact A-Wing / B-Wing / Open-to-Sky L-shape with generous margin!
+  camera.position.set(12, 50, 56);
 
   const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
@@ -427,7 +427,7 @@ export function initCampus3D({ onOpenHandshake }) {
     new THREE.BoxGeometry(2.1, 1.2, 2.1),
     new THREE.MeshStandardMaterial({ color: 0x059669, roughness: 0.35 })
   );
-  liftCab.position.set(WING_FRAMES.K.x - 1.8, 1.2, WING_FRAMES.K.z + 0.4);
+  liftCab.position.set(WING_FRAMES.K.x - 1.2, 1.2, WING_FRAMES.K.z + 0.5);
   scene.add(liftCab);
 
   // Brief click-to-walk ground marker
@@ -703,17 +703,19 @@ export function initCampus3D({ onOpenHandshake }) {
 
   // Blueprint Camera Views
   const CAM_PRESETS = {
-    iso: { pos: [10, 44, 48], target: [-2.5, 4.0, 1.5] },
-    wingB: { pos: [-30, 26, 16], target: [-10.0, 5.5, -5.5] },
-    wingA: { pos: [34, 24, 18], target: [10.8, 5.5, 9.0] },
-    courtyard: { pos: [-4, 22, 22], target: [-2.0, 1.5, 0.5] },
-    top: { pos: [-2.5, 68, 2.0], target: [-2.5, 0, 1.5] },
+    iso: { pos: [12, 50, 56], target: [-2.5, 4.0, 2.5] },
+    wingB: { pos: [-32, 28, 18], target: [-10.5, 5.5, -5.5] },
+    wingA: { pos: [36, 26, 22], target: [10.8, 5.5, 11.0] },
+    courtyard: { pos: [-4, 24, 24], target: [-2.0, 1.5, 1.5] },
+    top: { pos: [-2.5, 82, 2.5], target: [-2.5, 0, 2.0] },
   };
   camChips.forEach((btn) => {
     btn.addEventListener('click', () => {
       camChips.forEach((b) => b.classList.remove('active'));
       btn.classList.add('active');
-      const p = CAM_PRESETS[btn.dataset.cam];
+      const key = btn.dataset.cam;
+      const p = CAM_PRESETS[key];
+      overviewLabels.visible = activeFloor === 'ALL' && key !== 'top';
       if (p) moveCamera(new THREE.Vector3(...p.pos), new THREE.Vector3(...p.target));
     });
   });
@@ -845,7 +847,7 @@ export function initCampus3D({ onOpenHandshake }) {
   function animate(now) {
     requestAnimationFrame(animate);
     if (!active) { prevTime = now; return; }
-    const dt = Math.min(0.05, (now - prevTime) / 1000);
+    const dt = Math.max(0, Math.min(0.05, (now - prevTime) / 1000));
     prevTime = now;
     tAccum += dt;
 
@@ -864,8 +866,9 @@ export function initCampus3D({ onOpenHandshake }) {
     liftCab.position.y = 1.0 + ((Math.sin(tAccum * 0.48) + 1) * 0.5) * maxLiftH;
 
     routeDots.forEach((d) => {
-      const p = d.curve.getPointAt((d.offset + tAccum * 0.22) % 1);
-      d.mesh.position.set(p.x, 0.26, p.z);
+      const u = (((d.offset + tAccum * 0.22) % 1) + 1) % 1;
+      const p = d.curve.getPointAt(u);
+      if (p) d.mesh.position.set(p.x, 0.26, p.z);
     });
 
     if (walkTargetRingTimer > 0) {

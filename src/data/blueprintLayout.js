@@ -28,11 +28,11 @@ export const CAT_COLORS = {
 //   frame 'K': Central Knuckle (Lifts, Toilets, Stairs, Boys Rm) origin (  4.8, -1.8), rotY = 0
 //   frame 'A': A-Wing Straight Block (vertical N-S, east side)   origin (  9.6,  8.6), rotY = 0
 export const WING_FRAMES = {
-  W: { x: -16.8, z: -8.6, rotY: 0, corridor: { x: 2.35, z: 0, w: 1.5, d: 17.6 } },
-  S: { x: -10.4, z:  1.4, rotY: -0.52, corridor: { x: 0, z: -2.0, w: 11.4, d: 1.4 } },
-  M: { x:  -3.6, z: -9.6, rotY: -0.52, corridor: { x: 0, z:  2.75, w: 20.6, d: 1.5 } },
-  K: { x:   6.8, z: -3.2, rotY: 0 },
-  A: { x:  10.8, z:  9.2, rotY: 0, corridor: { x: -2.85, z: 0, w: 1.65, d: 21.8 } },
+  W: { x: -17.4, z: -8.6, rotY: 0, corridor: { x: 2.35, z: 0, w: 1.5, d: 17.6 } },
+  S: { x: -10.8, z:  1.8, rotY: -0.52, corridor: { x: 0, z: -2.0, w: 11.4, d: 1.4 } },
+  M: { x:  -5.2, z: -11.4, rotY: -0.52, corridor: { x: 0, z:  2.75, w: 20.6, d: 1.5 } },
+  K: { x:   7.4, z: -3.2, rotY: 0 },
+  A: { x:  10.8, z: 11.4, rotY: 0, corridor: { x: -2.85, z: 0, w: 1.65, d: 22.8 } },
 };
 
 // Helper shorthand for a room box inside a wing frame
@@ -61,10 +61,10 @@ export const FLOOR_ROOMS = {
       rm('006-B', 'Canteen & Kitchen', 'admin', 8.2, -0.4, 4.8, 4.4),
     ],
     wingK: [
-      rm('009-A', 'Boys Room', 'admin', 1.6, -1.6, 3.8, 3.2),
-      rm('WC-K', 'Toilet', 'util', 1.8, 1.0, 3.2, 1.8),
-      rm('LIFT', 'Lifts 1–2', 'access', -1.8, 0.4, 2.8, 2.8),
-      rm('020', 'Security', 'util', -2.0, -2.0, 2.4, 1.8),
+      rm('009-A', 'Boys Room', 'admin', 2.4, -1.6, 3.6, 3.0),
+      rm('WC-K', 'Toilet', 'util', 2.4, 1.0, 3.6, 1.8),
+      rm('LIFT', 'Lifts 1–2', 'access', -1.2, 0.5, 2.8, 2.6),
+      rm('020', 'Security', 'util', -1.2, -1.9, 2.8, 1.8),
     ],
     wingA: [
       rm('010', 'Principal', 'admin', 0.4, -8.8, 4.6, 3.6),
@@ -78,10 +78,10 @@ export const FLOOR_ROOMS = {
     ],
     extras: [
       // Real outside utility boxes shown on Page 7:
-      { no: 'GEN', label: 'Generator', cat: 'util', x: 7.4, z: -7.8, w: 3.4, d: 2.0, h: 1.4 },
-      { no: 'PUMP', label: 'Pump Room', cat: 'util', x: -4.2, z: 6.2, w: 2.6, d: 1.8, h: 1.3 },
+      { no: 'GEN', label: 'Generator', cat: 'util', x: 8.6, z: -8.8, w: 3.4, d: 2.0, h: 1.4 },
+      { no: 'PUMP', label: 'Pump Room', cat: 'util', x: -2.6, z: 9.2, w: 2.8, d: 1.8, h: 1.3 },
     ],
-    ramp: { x: -5.6, z: 4.5, rotY: -0.52, w: 1.6, len: 3.6, label: 'RAMP (004)' },
+    ramp: { x: -6.8, z: 5.4, rotY: -0.52, w: 1.6, len: 3.6, label: 'RAMP (004)' },
   },
 
   // PAGE 8 — FIRST FLOOR PLAN
@@ -108,8 +108,8 @@ export const FLOOR_ROOMS = {
     ],
     wingK: [
       rm('110–110A', 'Faculty', 'admin', 1.6, -1.6, 3.8, 3.2),
-      rm('WC-K', 'Toilet', 'util', 1.8, 1.0, 3.2, 1.8),
-      rm('LIFT', 'Lifts 1–2', 'access', -1.8, 0.4, 2.8, 2.8),
+      rm('WC-K', 'Toilet', 'util', 2.4, 1.0, 3.6, 1.8),
+      rm('LIFT', 'Lifts 1–2', 'access', -1.2, 0.5, 2.8, 2.6),
       rm('111', 'Faculty Rm', 'admin', -2.0, -2.0, 2.4, 1.8),
     ],
     wingA: [
@@ -142,8 +142,8 @@ export const FLOOR_ROOMS = {
     ],
     wingK: [
       rm('209A', 'Office', 'admin', 1.6, -1.6, 3.8, 3.2),
-      rm('WC-K', 'Toilet', 'util', 1.8, 1.0, 3.2, 1.8),
-      rm('LIFT', 'Lifts 1–2', 'access', -1.8, 0.4, 2.8, 2.8),
+      rm('WC-K', 'Toilet', 'util', 2.4, 1.0, 3.6, 1.8),
+      rm('LIFT', 'Lifts 1–2', 'access', -1.2, 0.5, 2.8, 2.6),
       rm('210', 'Faculty Rm', 'admin', -2.0, -2.0, 2.4, 1.8),
     ],
     wingA: [
@@ -180,8 +180,8 @@ export const FLOOR_ROOMS = {
     ],
     wingK: [
       rm('309A', 'Faculty', 'admin', 1.6, -1.6, 3.8, 3.2),
-      rm('WC-K', 'Toilet', 'util', 1.8, 1.0, 3.2, 1.8),
-      rm('LIFT', 'Lifts 1–2', 'access', -1.8, 0.4, 2.8, 2.8),
+      rm('WC-K', 'Toilet', 'util', 2.4, 1.0, 3.6, 1.8),
+      rm('LIFT', 'Lifts 1–2', 'access', -1.2, 0.5, 2.8, 2.6),
       rm('310', 'Office', 'admin', -2.0, -2.0, 2.4, 1.8),
     ],
     wingA: [
@@ -219,8 +219,8 @@ export const FLOOR_ROOMS = {
     ],
     wingK: [
       rm('409A', 'HOD / Fac', 'admin', 1.6, -1.6, 3.8, 3.2),
-      rm('WC-K', 'Toilet', 'util', 1.8, 1.0, 3.2, 1.8),
-      rm('LIFT', 'Lifts 1–2', 'access', -1.8, 0.4, 2.8, 2.8),
+      rm('WC-K', 'Toilet', 'util', 2.4, 1.0, 3.6, 1.8),
+      rm('LIFT', 'Lifts 1–2', 'access', -1.2, 0.5, 2.8, 2.6),
       rm('410', 'Office', 'admin', -2.0, -2.0, 2.4, 1.8),
     ],
     wingA: [
@@ -256,8 +256,8 @@ export const FLOOR_ROOMS = {
     ],
     wingK: [
       rm('508A', 'Office', 'admin', 1.6, -1.6, 3.8, 3.2),
-      rm('WC-K', 'Toilet', 'util', 1.8, 1.0, 3.2, 1.8),
-      rm('LIFT', 'Lifts 1–2', 'access', -1.8, 0.4, 2.8, 2.8),
+      rm('WC-K', 'Toilet', 'util', 2.4, 1.0, 3.6, 1.8),
+      rm('LIFT', 'Lifts 1–2', 'access', -1.2, 0.5, 2.8, 2.6),
       rm('509', 'Office', 'admin', -2.0, -2.0, 2.4, 1.8),
     ],
     wingA: [
@@ -295,8 +295,8 @@ export const FLOOR_ROOMS = {
     ],
     wingK: [
       rm('610', 'Record Rm', 'util', 1.6, -1.6, 3.8, 3.2),
-      rm('WC-K', 'Toilet', 'util', 1.8, 1.0, 3.2, 1.8),
-      rm('LIFT', 'Lifts 1–2', 'access', -1.8, 0.4, 2.8, 2.8),
+      rm('WC-K', 'Toilet', 'util', 2.4, 1.0, 3.6, 1.8),
+      rm('LIFT', 'Lifts 1–2', 'access', -1.2, 0.5, 2.8, 2.6),
       rm('611', 'Law Office', 'admin', -2.0, -2.0, 2.4, 1.8),
     ],
     wingA: [
