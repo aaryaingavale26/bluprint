@@ -186,8 +186,6 @@ export function initCampus3D({ onOpenHandshake }) {
   let routeMode = 'standard';
   let activeFloor = 'ALL';
   let explodeAmount = 0;
-  let isWalkingRoute = false;
-  let walkProgress = 0;
   let clickWalkTarget = null;
   let qrCycleIdx = 0;
   let active = true;
@@ -597,6 +595,102 @@ export function initCampus3D({ onOpenHandshake }) {
   scene.add(walkTargetRing);
   let walkTargetRingTimer = 0;
 
+  // ==================== REAL DESTINATION ROUTE PATH & WALK ANIMATION ====================
+  // Waypoints mapped cleanly onto the exact WING_FRAMES corridors for EVERY destination!
+  const DEST_ROUTES = {
+    'computer-lab': {
+      standard: [[7.95, 22.0], [7.95, 19.6], [10.4, 21.0]],
+      accessible: [[1.2, 13.5], [7.95, 16.5], [7.95, 21.0], [10.4, 21.0]],
+    },
+    'visual-arts-studio': {
+      // Floor 4 A-Wing: Rooms 411–412 Studio / Display
+      standard: [[8.2, 1.6], [7.95, 2.8], [7.95, 5.0], [10.4, 5.0]],
+      accessible: [[6.2, -2.7], [7.95, -1.0], [7.95, 5.0], [10.4, 5.0]],
+    },
+    'painting-studio': {
+      // Floor 5 A-Wing: Room 516 Painting Studio
+      standard: [[8.2, 1.6], [7.95, 12.0], [7.95, 21.5], [10.4, 21.5]],
+      accessible: [[6.2, -2.7], [7.95, 2.0], [7.95, 21.5], [10.4, 21.5]],
+    },
+    'auditorium': {
+      // Floor 6 B-Wing: Room 602 Seminar Hall
+      standard: [[8.2, 1.6], [4.5, -3.5], [-4.8, -8.5], [-15.05, -12.0], [-15.05, -6.6], [-17.2, -6.6]],
+      accessible: [[6.2, -2.7], [2.5, -4.5], [-4.8, -8.5], [-15.05, -12.0], [-15.05, -6.6], [-17.2, -6.6]],
+    },
+    'cafeteria': {
+      // Ground B-Wing: Room 006-B Canteen & Kitchen
+      standard: [[7.95, 12.0], [7.95, 1.6], [6.2, -2.7], [2.6, -5.2]],
+      accessible: [[1.2, 13.5], [-6.8, 5.4], [-3.2, -1.0], [2.6, -5.2]],
+    },
+    'library': {
+      // Floor 1 A-Wing: Room 113 Library & Reading Room
+      standard: [[8.2, 1.6], [7.95, 9.0], [7.95, 14.2], [10.4, 14.2]],
+      accessible: [[6.2, -2.7], [7.95, 2.0], [7.95, 14.2], [10.4, 14.2]],
+    },
+    'workshop': {
+      // Ground B-Wing: Room 001 Workshop
+      standard: [[1.2, 13.5], [-6.8, 5.4], [-15.05, -2.0], [-15.05, -9.8], [-17.2, -9.8]],
+      accessible: [[1.2, 13.5], [-6.8, 5.4], [-12.0, 0.5], [-15.05, -4.5], [-15.05, -9.8], [-17.2, -9.8]],
+    },
+    'accessible-restroom': {
+      // Ground Knuckle: Accessible WC / First Aid / Lifts 1–2
+      standard: [[7.95, 12.0], [7.95, 2.0], [9.8, -2.2]],
+      accessible: [[1.2, 13.5], [-6.8, 5.4], [6.2, -2.7], [9.8, -2.2]],
+    },
+    'exam-section': {
+      // Ground Inner Spur: Room 003 Exam Section via Ramp (004)
+      standard: [[1.2, 13.5], [-6.8, 5.4], [-9.6, 2.8], [-12.8, 0.4]],
+      accessible: [[1.2, 13.5], [-6.8, 5.4], [-9.6, 2.8], [-12.8, 0.4]],
+    },
+  };
+
+  const routeGroup = new THREE.Group();
+  scene.add(routeGroup);
+  let routeCurve = null;
+  let walkProgress = 0;
+  let isWalkingRoute = false;
+  let activeRouteY = 0.25;
+
+  function buildRouteForDest() {
+    while (routeGroup.children.length) {
+      const ch = routeGroup.children[0];
+      routeGroup.remove(ch);
+      if (ch.geometry) ch.geometry.dispose();
+    }
+    routeCurve = null;
+
+    const isBpOpen = blueprintGroup.visible;
+    if (!isBpOpen) return;
+
+    const flObj = FLOORS.find((f) => f.id === activeDest.floor) || FLOORS[0];
+    const gap = FLOOR_HEIGHT + explodeAmount * 1.55;
+    // Place route cleanly right ON TOP of the active floor so it's 100% readable!
+    activeRouteY = flObj.index * gap + FLOOR_HEIGHT + 0.08;
+
+    const raw = DEST_ROUTES[activeDest.id] || DEST_ROUTES['computer-lab'];
+    const pts2d = routeMode === 'accessible' ? raw.accessible : raw.standard;
+    const pts = pts2d.map(([x, z]) => new THREE.Vector3(x, activeRouteY, z));
+    const col = routeMode === 'accessible' ? 0x3fa16d : 0x5b84d7;
+
+    if (pts.length >= 2) {
+      const curve = new THREE.CatmullRomCurve3(pts, false, 'catmullrom', 0.08);
+      const geo = new THREE.TubeGeometry(curve, 64, 0.34, 8, false);
+      geo.scale(1, 0.2, 1);
+      const ribbon = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: col }));
+      ribbon.position.y = activeRouteY * 0.8;
+      routeGroup.add(ribbon);
+      routeCurve = curve;
+    }
+
+    // Destination pin right over target room
+    const end = pts[pts.length - 1];
+    const pinStick = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 1.5, 8), new THREE.MeshBasicMaterial({ color: col }));
+    pinStick.position.set(end.x, activeRouteY + 0.75, end.z);
+    const pinHead = new THREE.Mesh(new THREE.SphereGeometry(0.55, 16, 16), new THREE.MeshStandardMaterial({ color: col, roughness: 0.3 }));
+    pinHead.position.set(end.x, activeRouteY + 1.65, end.z);
+    routeGroup.add(pinStick, pinHead);
+  }
+
   // ==================== EXPORT .GLB (BUTTON + E KEY) ====================
   const keys = {};
   window.addEventListener('keydown', (e) => {
@@ -655,8 +749,10 @@ export function initCampus3D({ onOpenHandshake }) {
         <span class="badge-mono" style="background:${flColor};color:#fff;">${activeDest.floor === 'G' ? 'G' : 'F' + activeDest.floor}</span>
       </div>
       <div class="rm-meta"><span>${routeMode === 'accessible' ? activeDest.accessTime : activeDest.standardTime}</span><span>·</span><span>${activeDest.room}</span></div>
-      <div class="rm-note">${isFull ? 'Pick a floor G–6 to open its blueprint plan.' : 'Showing exact blueprint floor plan.'}</div>
+      <div class="rm-note">${isFull ? 'Click Walk There to open the floor & walk.' : (routeMode === 'accessible' ? 'Via Ramp (004) & Lifts 1–2.' : 'Direct corridor path.')}</div>
     `;
+
+    buildRouteForDest();
   }
 
   function setFloor(floorId, focusCamera = true) {
@@ -677,6 +773,9 @@ export function initCampus3D({ onOpenHandshake }) {
         moveCamera(new THREE.Vector3(-2.5, y + 48, 12.0), new THREE.Vector3(-2.5, y, 1.5));
       }
     } else if (focusCamera) {
+      isWalkingRoute = false;
+      btnWalk.innerHTML = '<span>▶ Walk There</span>';
+      avatarGroup.position.set(1.2, 0.1, 13.5);
       moveCamera(new THREE.Vector3(2, 22, 54), new THREE.Vector3(0, 6.5, 1.5));
     }
   }
@@ -720,11 +819,23 @@ export function initCampus3D({ onOpenHandshake }) {
   btnAcc.addEventListener('click', () => { routeMode = 'accessible'; btnAcc.classList.add('active'); btnStd.classList.remove('active'); updateFloorVisuals(); });
   btnWalk.addEventListener('click', () => {
     stopFloorTour();
-    setFloor('ALL', true);
-    clickWalkTarget = new THREE.Vector3(-0.6, 0.1, 4.4);
-    walkTargetRing.position.set(-0.6, 0.15, 4.4);
-    walkTargetRingTimer = 1.2;
-    showToast('Walking to main entrance courtyard…');
+    if (isWalkingRoute) {
+      isWalkingRoute = false;
+      btnWalk.innerHTML = '<span>▶ Walk There</span>';
+      return;
+    }
+    // Always open the destination's exact floor so you watch the man walk right to that room!
+    setFloor(activeDest.floor, true);
+    buildRouteForDest();
+    if (routeCurve) {
+      clickWalkTarget = null;
+      walkProgress = 0;
+      isWalkingRoute = true;
+      const startPt = routeCurve.getPointAt(0);
+      avatarGroup.position.set(startPt.x, activeRouteY, startPt.z);
+      btnWalk.innerHTML = '<span>⏸ Stop</span>';
+      showToast(`Walking to ${activeDest.name} (${activeDest.room})…`);
+    }
   });
   btnScanQR.addEventListener('click', () => {
     const qp = QR_POLES[qrCycleIdx % QR_POLES.length]; qrCycleIdx++;
@@ -899,9 +1010,23 @@ export function initCampus3D({ onOpenHandshake }) {
     if (keys['d'] || keys['arrowright']) vx += 1;
     if (vx !== 0 || vz !== 0) {
       clickWalkTarget = null;
+      isWalkingRoute = false;
+      btnWalk.innerHTML = '<span>▶ Walk There</span>';
       const len = Math.hypot(vx, vz);
       avatarGroup.position.x = THREE.MathUtils.clamp(avatarGroup.position.x + (vx / len) * 12 * dt, -30, 30);
       avatarGroup.position.z = THREE.MathUtils.clamp(avatarGroup.position.z + (vz / len) * 12 * dt, -20, 34);
+    } else if (isWalkingRoute && routeCurve) {
+      walkProgress += dt * 0.22;
+      if (walkProgress >= 1) {
+        walkProgress = 1;
+        isWalkingRoute = false;
+        btnWalk.innerHTML = '<span>▶ Walk Again</span>';
+        showToast(`✓ Reached ${activeDest.name} (${activeDest.room})!`);
+      }
+      const p = routeCurve.getPointAt(walkProgress);
+      if (p) {
+        avatarGroup.position.set(p.x, activeRouteY + Math.abs(Math.sin(tAccum * 10)) * 0.18, p.z);
+      }
     } else if (clickWalkTarget) {
       const dx = clickWalkTarget.x - avatarGroup.position.x;
       const dz = clickWalkTarget.z - avatarGroup.position.z;
@@ -911,6 +1036,7 @@ export function initCampus3D({ onOpenHandshake }) {
         const step = Math.min(dist, 12 * dt);
         avatarGroup.position.x += (dx / dist) * step;
         avatarGroup.position.z += (dz / dist) * step;
+        avatarGroup.position.y = (blueprintGroup.visible ? activeRouteY : 0.1) + Math.abs(Math.sin(tAccum * 10)) * 0.14;
       }
     }
 
