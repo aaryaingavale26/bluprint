@@ -37,15 +37,32 @@
 }
 
 body.theme-light {
-  --bg: #E5EDF5;
-  --bg-elev: rgba(250, 252, 255, 0.88);
-  --bg-solid: #F8FAFC;
-  --bg-input: rgba(235, 241, 248, 0.96);
-  --border: rgba(30, 41, 59, 0.13);
-  --border-strong: rgba(30, 41, 59, 0.24);
-  --text: #162338;
-  --text-muted: #52637A;
-  --shadow: 0 12px 32px rgba(15, 23, 42, 0.11);
+  --bg: #E9EEF6;
+  --bg-elev: rgba(255, 253, 250, 0.9);
+  --bg-solid: #FCFBF8;
+  --bg-input: rgba(241, 245, 250, 0.96);
+  --border: rgba(71, 85, 105, 0.14);
+  --border-strong: rgba(71, 85, 105, 0.24);
+  --text: #334155;
+  --text-muted: #64748B;
+  --shadow: 0 12px 30px rgba(71, 85, 105, 0.1);
+}
+
+body.theme-light .mode-tab.active {
+  color: #FFFFFF;
+  background: linear-gradient(135deg, #7FA8E8 0%, #78C2B8 55%, #F2A983 100%);
+  box-shadow: 0 4px 12px rgba(127, 168, 232, 0.32);
+}
+
+body.theme-light .cam-chip.active {
+  background: #7FA8E8;
+  color: #FFFFFF;
+  box-shadow: 0 3px 10px rgba(127, 168, 232, 0.32);
+}
+
+body.theme-light .primary-btn {
+  background: linear-gradient(135deg, #7FA8E8, #78C2B8);
+  box-shadow: 0 5px 14px rgba(127, 168, 232, 0.3);
 }
 
 body.theme-light .route-pill.standard {

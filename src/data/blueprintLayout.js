@@ -9,15 +9,15 @@
 
 export const FLOOR_HEIGHT = 2.15;
 
-// Category colors for clean architectural blueprint coding
+// Category colors for clean pastel architectural blueprint coding
 export const CAT_COLORS = {
-  eng: 0x3b82f6,     // Engineering / Instructional Classrooms, Labs, Workshop, Drawing Hall, Computer Centre
-  arts: 0xf97316,    // Applied Art & Fine Art (Painting) Studios, Craft Center, Display Room
-  admin: 0x0d9488,   // Admin, Principal, Exam, Offices, Library, Seminar Hall, Canteen, Common Rooms
-  access: 0x10b981,  // Dual Lift Lobby, Ramps, First Aid
-  util: 0x94a3b8,    // Toilets, Stair Cores, Stores, Meter, Server, Generator, Pump Room
-  corridor: 0xe2e8f0,// Open circulation corridors & passages
-  wall: 0xf8fafc,    // Crisp architectural concrete slab / wall cap
+  eng: 0x93b7f5,     // Pastel Periwinkle Blue — Engineering / Labs / Workshop
+  arts: 0xf7b48d,    // Pastel Peach Coral — Applied & Fine Art Studios
+  admin: 0x8ad0c6,   // Pastel Seafoam Teal — Admin, Library, Seminar, Canteen
+  access: 0x98d8b2,  // Pastel Sage Green — Lift Lobby, Ramps, First Aid
+  util: 0xcbd5e1,    // Pastel Mist Grey — Toilets, Stairs, Stores, Gen, Pump
+  corridor: 0xedeff4,// Soft light corridor floor
+  wall: 0xfaf7f2,    // Warm pastel ivory slab
 };
 
 // Wing transform frames (shared across ALL 7 floors G–6 — exact structural stack!)

@@ -13,26 +13,25 @@ import { GLTFExporter } from 'three/examples/jsm/exporters/GLTFExporter.js';
 import { FLOORS, DESTINATIONS, QR_POLES } from '../data/campusData.js';
 import { FLOOR_HEIGHT, CAT_COLORS, WING_FRAMES, FLOOR_ROOMS } from '../data/blueprintLayout.js';
 
-const CREAM_HEX = 0xe1dacd;
-const CREAM_DARK_HEX = 0xcfc6b6;
-const GLASS_HEX = 0x26323f;
-const AWNING_TEAL = 0x3b7d85;
-const SIGN_RED = '#7c2023';
-const SOLAR_BLUE = 0x1e3a5f;
-const SHED_BLUE = 0x4b8ec2;
+const CREAM_HEX = 0xf2ece1;
+const CREAM_DARK_HEX = 0xe3dacb;
+const GLASS_HEX = 0x6f8ba6;
+const AWNING_TEAL = 0x7cb8bc;
+const SIGN_RED = '#b05a63';
+const SOLAR_BLUE = 0x6e94b8;
+const SHED_BLUE = 0x8fc1e3;
 
-// Generates crisp facade texture with horizontal concrete spandrels, dark ribbon windows & vertical mullions
+// Generates crisp pastel facade texture with horizontal concrete spandrels, airy slate-blue windows & mullions
 function createFacadeTexture({ floors = 7, bays = 5, signageLines = null, hasGroundCanopy = false }) {
   const c = document.createElement('canvas');
   c.width = 1024;
   c.height = 768;
   const ctx = c.getContext('2d');
 
-  // Warm cream sandstone concrete base
-  ctx.fillStyle = '#E1DACD';
+  // Warm pastel cream/ivory base
+  ctx.fillStyle = '#F2ECE1';
   ctx.fillRect(0, 0, c.width, c.height);
 
-  // Subtle horizontal concrete texture variation
   const floorH = c.height / floors;
   const bayW = c.width / bays;
 
@@ -40,66 +39,52 @@ function createFacadeTexture({ floors = 7, bays = 5, signageLines = null, hasGro
     const yTop = f * floorH;
     const isGround = f === floors - 1;
 
-    // Slight shadow band under each projecting concrete spandrel/chajja
-    ctx.fillStyle = '#CFC6B6';
-    ctx.fillRect(0, yTop + floorH * 0.34, c.width, 10);
+    ctx.fillStyle = '#E0D7C7';
+    ctx.fillRect(0, yTop + floorH * 0.34, c.width, 9);
 
-    // Dark-tinted horizontal ribbon windows per bay
     for (let b = 0; b < bays; b++) {
       const bx = b * bayW + 14;
       const bw = bayW - 28;
       const wy = yTop + floorH * (isGround ? 0.25 : 0.42);
       const wh = floorH * (isGround ? 0.65 : 0.46);
 
-      if (hasGroundCanopy && isGround) {
-        ctx.fillStyle = '#2A3A44';
-        ctx.fillRect(bx, wy, bw, wh);
-      } else {
-        ctx.fillStyle = '#273340';
-        ctx.fillRect(bx, wy, bw, wh);
-        // Subtle sky reflection sheen
-        const g = ctx.createLinearGradient(0, wy, 0, wy + wh);
-        g.addColorStop(0, 'rgba(180,210,235,0.22)');
-        g.addColorStop(1, 'rgba(15,23,42,0.12)');
-        ctx.fillStyle = g;
-        ctx.fillRect(bx, wy, bw, wh);
-      }
+      ctx.fillStyle = hasGroundCanopy && isGround ? '#6D8C96' : '#738FA8';
+      ctx.fillRect(bx, wy, bw, wh);
+      const g = ctx.createLinearGradient(0, wy, 0, wy + wh);
+      g.addColorStop(0, 'rgba(230,242,255,0.4)');
+      g.addColorStop(1, 'rgba(71,96,120,0.12)');
+      ctx.fillStyle = g;
+      ctx.fillRect(bx, wy, bw, wh);
 
-      // Vertical window mullions
-      ctx.fillStyle = '#9E9689';
+      ctx.fillStyle = '#D4CCB9';
       const mullions = 3;
       for (let m = 1; m <= mullions; m++) {
         ctx.fillRect(bx + (bw * m) / (mullions + 1) - 1.5, wy, 3, wh);
       }
     }
 
-    // Crisp horizontal spandrel ledge highlight
-    ctx.fillStyle = '#EFE9DC';
+    ctx.fillStyle = '#FAF6EE';
     ctx.fillRect(0, yTop + floorH * 0.30, c.width, 7);
   }
 
-  // Vertical concrete structural pilasters
-  ctx.fillStyle = '#E5DEC9';
+  ctx.fillStyle = '#F5F0E6';
   for (let b = 0; b <= bays; b++) {
     ctx.fillRect(b * bayW - 10, 0, 20, c.height);
-    ctx.fillStyle = '#C6BCAE';
+    ctx.fillStyle = '#DDD4C4';
     ctx.fillRect(b * bayW + 9, 0, 3, c.height);
-    ctx.fillStyle = '#E5DEC9';
+    ctx.fillStyle = '#F5F0E6';
   }
 
-  // Top parapet cap
-  ctx.fillStyle = '#EAE4D8';
+  ctx.fillStyle = '#F7F2E9';
   ctx.fillRect(0, 0, c.width, 18);
 
-  // Iconic Crimson / Brick-Red Signage across top 4 spandrel bands (Right Wing front!)
   if (signageLines && signageLines.length) {
     signageLines.forEach((line, idx) => {
       const y = idx * floorH + floorH * 0.19;
-      // Clean cream fascia band behind lettering so text pops clearly
-      ctx.fillStyle = '#ECE6DA';
+      ctx.fillStyle = '#FBF7F0';
       ctx.fillRect(48, y - 16, c.width - 96, 32);
       ctx.fillStyle = SIGN_RED;
-      ctx.font = `900 ${idx === 0 ? 28 : idx === 1 ? 26 : 23}px "Plus Jakarta Sans", system-ui, sans-serif`;
+      ctx.font = `800 ${idx === 0 ? 28 : idx === 1 ? 26 : 23}px "Plus Jakarta Sans", system-ui, sans-serif`;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.fillText(line, c.width / 2, y + 1);
@@ -112,36 +97,31 @@ function createFacadeTexture({ floors = 7, bays = 5, signageLines = null, hasGro
   return tex;
 }
 
-// Stairwell tower texture (cream concrete with narrow vertical slit windows)
 function createStairTowerTexture() {
   const c = document.createElement('canvas');
-  c.width = 160;
-  c.height = 512;
+  c.width = 160; c.height = 512;
   const ctx = c.getContext('2d');
-  ctx.fillStyle = '#DDD5C7';
+  ctx.fillStyle = '#EBE4D8';
   ctx.fillRect(0, 0, c.width, c.height);
-  ctx.fillStyle = '#C8BFAF';
+  ctx.fillStyle = '#DAD0C0';
   ctx.fillRect(0, 0, 14, c.height);
   ctx.fillRect(c.width - 14, 0, 14, c.height);
   for (let i = 0; i < 6; i++) {
-    const y = 42 + i * 74;
-    ctx.fillStyle = '#2B3644';
-    ctx.fillRect(c.width / 2 - 12, y, 24, 38);
+    ctx.fillStyle = '#738FA8';
+    ctx.fillRect(c.width / 2 - 12, 42 + i * 74, 24, 38);
   }
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
   return tex;
 }
 
-// Solar PV panel array texture
 function createSolarTexture() {
   const c = document.createElement('canvas');
-  c.width = 512;
-  c.height = 256;
+  c.width = 512; c.height = 256;
   const ctx = c.getContext('2d');
-  ctx.fillStyle = '#1E3A5F';
+  ctx.fillStyle = '#6E94B8';
   ctx.fillRect(0, 0, c.width, c.height);
-  ctx.strokeStyle = '#94A3B8';
+  ctx.strokeStyle = '#DCE9F5';
   ctx.lineWidth = 3;
   for (let x = 0; x <= c.width; x += 32) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, c.height); ctx.stroke(); }
   for (let y = 0; y <= c.height; y += 32) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(c.width, y); ctx.stroke(); }
@@ -150,23 +130,22 @@ function createSolarTexture() {
   return tex;
 }
 
-// Blueprint room label texture (used strictly when peeling open a floor G–6!)
 function createRoomLabelTexture(roomNo, roomLabel, cat) {
   const c = document.createElement('canvas');
   c.width = 256; c.height = 128;
   const ctx = c.getContext('2d');
-  const bgMap = { eng: '#EFF6FF', arts: '#FFF7ED', admin: '#F0FDFA', access: '#ECFDF5', util: '#F1F5F9' };
-  const strokeMap = { eng: '#2563EB', arts: '#EA580C', admin: '#0D9488', access: '#059669', util: '#64748B' };
-  ctx.fillStyle = bgMap[cat] || '#F8FAFC';
+  const bgMap = { eng: '#EEF4FF', arts: '#FFF4ED', admin: '#EEFAF8', access: '#EFFBF3', util: '#F4F6FA' };
+  const strokeMap = { eng: '#5B84D7', arts: '#E28A5B', admin: '#4EA599', access: '#58B080', util: '#8B98AB' };
+  ctx.fillStyle = bgMap[cat] || '#FAF8F5';
   ctx.fillRect(0, 0, c.width, c.height);
-  ctx.strokeStyle = strokeMap[cat] || '#475569';
+  ctx.strokeStyle = strokeMap[cat] || '#8B98AB';
   ctx.lineWidth = 8;
   ctx.strokeRect(4, 4, c.width - 8, c.height - 8);
-  ctx.fillStyle = strokeMap[cat] || '#0F172A';
+  ctx.fillStyle = strokeMap[cat] || '#334155';
   ctx.font = '800 34px "JetBrains Mono", ui-monospace, monospace';
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   ctx.fillText(roomNo, c.width / 2, 46);
-  ctx.fillStyle = '#0F172A';
+  ctx.fillStyle = '#334155';
   ctx.font = '700 22px "Plus Jakarta Sans", system-ui, sans-serif';
   ctx.fillText(roomLabel.length > 16 ? roomLabel.slice(0, 15) + '…' : roomLabel, c.width / 2, 88);
   const tex = new THREE.CanvasTexture(c);
@@ -216,10 +195,10 @@ export function initCampus3D({ onOpenHandshake }) {
   let floorTourTimer = null;
   let floorTourStep = 0;
 
-  // Bright natural hazy Mumbai daylight sky matching the aerial reference photo!
+  // Soft airy pastel sky-lavender mist background
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color(0xdce6f0);
-  scene.fog = new THREE.FogExp2(0xdce6f0, 0.0046);
+  scene.background = new THREE.Color(0xe9eef6);
+  scene.fog = new THREE.FogExp2(0xe9eef6, 0.0044);
 
   const camera = new THREE.PerspectiveCamera(36, wrap.clientWidth / Math.max(1, wrap.clientHeight), 0.5, 320);
   // Hero elevated front-facing aerial view matching the pvppcoe.ac.in photo!
@@ -279,10 +258,10 @@ export function initCampus3D({ onOpenHandshake }) {
   const walkableGround = [];
   const clickableObjects = [];
 
-  // ==================== REAL VPPCOE&VA SITE & SURROUNDINGS (FROM PHOTO) ====================
+  // ==================== PASTEL VPPCOE&VA SITE & SURROUNDINGS ====================
   const siteGround = new THREE.Mesh(
     new THREE.PlaneGeometry(180, 160),
-    new THREE.MeshStandardMaterial({ color: 0xbfd0b0, roughness: 0.96 })
+    new THREE.MeshStandardMaterial({ color: 0xdbe7d3, roughness: 0.96 })
   );
   siteGround.rotation.x = -Math.PI / 2;
   siteGround.position.y = -0.04;
@@ -290,26 +269,26 @@ export function initCampus3D({ onOpenHandshake }) {
   scene.add(siteGround);
   walkableGround.push(siteGround);
 
-  // Paved building perimeter apron & central courtyard forecourt
-  const apronMat = new THREE.MeshStandardMaterial({ color: 0xcbc7be, roughness: 0.88 });
+  // Warm pastel stone apron around building
+  const apronMat = new THREE.MeshStandardMaterial({ color: 0xe6dfd4, roughness: 0.88 });
   const apron = new THREE.Mesh(new THREE.BoxGeometry(58, 0.1, 24), apronMat);
   apron.position.set(0, 0.02, 0.5);
   apron.receiveShadow = true;
   scene.add(apron);
   walkableGround.push(apron);
 
-  // Green front grass lawn (left / center foreground)
+  // Pastel sage green grass lawn
   const lawn = new THREE.Mesh(
     new THREE.BoxGeometry(30, 0.12, 22),
-    new THREE.MeshStandardMaterial({ color: 0x739c4c, roughness: 0.92 })
+    new THREE.MeshStandardMaterial({ color: 0xa8d0a4, roughness: 0.92 })
   );
   lawn.position.set(-13.5, 0.05, 22.8);
   lawn.receiveShadow = true;
   scene.add(lawn);
   walkableGround.push(lawn);
 
-  // Iconic multicolored painted curb along the green lawn perimeter!
-  const curbColors = [0x2563eb, 0xfacc15, 0x16a34a, 0xdc2626, 0xf97316];
+  // Soft pastel rainbow curb along lawn perimeter
+  const curbColors = [0x93c5fd, 0xfde68a, 0x86efac, 0xfda4af, 0xfdba74];
   for (let i = 0; i < 24; i++) {
     const seg = new THREE.Mesh(
       new THREE.BoxGeometry(1.22, 0.24, 0.34),
@@ -319,20 +298,20 @@ export function initCampus3D({ onOpenHandshake }) {
     scene.add(seg);
   }
 
-  // Reddish-brown / ochre dirt sports ground (right foreground)
+  // Pastel peach-terracotta sports ground
   const dirtGround = new THREE.Mesh(
     new THREE.BoxGeometry(28, 0.09, 22),
-    new THREE.MeshStandardMaterial({ color: 0xb67b4d, roughness: 0.95 })
+    new THREE.MeshStandardMaterial({ color: 0xdfb193, roughness: 0.95 })
   );
   dirtGround.position.set(18.5, 0.03, 23.0);
   dirtGround.receiveShadow = true;
   scene.add(dirtGround);
   walkableGround.push(dirtGround);
 
-  // Diagonal tan paved walkway dividing lawn & sports ground, leading into central courtyard
+  // Pastel sand diagonal walkway
   const diagWalk = new THREE.Mesh(
     new THREE.BoxGeometry(2.6, 0.13, 24.5),
-    new THREE.MeshStandardMaterial({ color: 0xc9b89c, roughness: 0.85 })
+    new THREE.MeshStandardMaterial({ color: 0xe6d6c1, roughness: 0.85 })
   );
   diagWalk.position.set(3.2, 0.06, 22.0);
   diagWalk.rotation.y = -0.26;
@@ -340,17 +319,17 @@ export function initCampus3D({ onOpenHandshake }) {
   scene.add(diagWalk);
   walkableGround.push(diagWalk);
 
-  // Small terracotta paved entrance square inside the central recessed courtyard
+  // Pastel blush-terracotta courtyard plaza
   const courtTile = new THREE.Mesh(
     new THREE.BoxGeometry(7.2, 0.13, 7.2),
-    new THREE.MeshStandardMaterial({ color: 0xb08b72, roughness: 0.82 })
+    new THREE.MeshStandardMaterial({ color: 0xdab8a6, roughness: 0.82 })
   );
   courtTile.position.set(-0.6, 0.06, 4.4);
   courtTile.receiveShadow = true;
   scene.add(courtTile);
 
-  // Low campus bushes & palm accents along the building edge & walkway
-  function addShrub(x, z, s = 1, col = 0x4b7f3e) {
+  // Soft pastel shrubs & trees
+  function addShrub(x, z, s = 1, col = 0x86b884) {
     const m = new THREE.Mesh(
       new THREE.DodecahedronGeometry(0.65 * s, 1),
       new THREE.MeshStandardMaterial({ color: col, roughness: 0.85 })
@@ -360,9 +339,8 @@ export function initCampus3D({ onOpenHandshake }) {
     scene.add(m);
   }
   for (let i = 0; i < 9; i++) {
-    addShrub(0.2 + i * 0.68, 12.2 + i * 1.9, 0.72, i % 2 === 0 ? 0x4f8440 : 0x62964e);
+    addShrub(0.2 + i * 0.68, 12.2 + i * 1.9, 0.72, i % 2 === 0 ? 0x88ba88 : 0x9ec99a);
   }
-  // Background perimeter trees
   [
     [-32, -8, 2.2], [-34, 4, 2.0], [-29, -16, 2.5], [32, -10, 2.3],
     [34, 2, 2.1], [30, -18, 2.4], [12, -22, 2.2], [-10, -24, 2.4],
@@ -370,12 +348,12 @@ export function initCampus3D({ onOpenHandshake }) {
     const g = new THREE.Group();
     const tr = new THREE.Mesh(
       new THREE.CylinderGeometry(0.2 * ts, 0.28 * ts, 1.8 * ts, 7),
-      new THREE.MeshStandardMaterial({ color: 0x6b5344, roughness: 0.9 })
+      new THREE.MeshStandardMaterial({ color: 0xa48d7e, roughness: 0.9 })
     );
     tr.position.y = 0.9 * ts;
     const ca = new THREE.Mesh(
       new THREE.DodecahedronGeometry(1.4 * ts, 1),
-      new THREE.MeshStandardMaterial({ color: 0x5c8052, roughness: 0.88 })
+      new THREE.MeshStandardMaterial({ color: 0x92bc8d, roughness: 0.88 })
     );
     ca.position.y = 2.6 * ts;
     ca.castShadow = true;
@@ -391,7 +369,7 @@ export function initCampus3D({ onOpenHandshake }) {
 
   const creamMat = new THREE.MeshStandardMaterial({ color: CREAM_HEX, roughness: 0.72, metalness: 0.04 });
   const creamDarkMat = new THREE.MeshStandardMaterial({ color: CREAM_DARK_HEX, roughness: 0.78 });
-  const roofMat = new THREE.MeshStandardMaterial({ color: 0xb9b4ab, roughness: 0.85 });
+  const roofMat = new THREE.MeshStandardMaterial({ color: 0xd9d3ca, roughness: 0.85 });
   const leftFacadeTex = createFacadeTexture({ floors: 7, bays: 5 });
   const sideFacadeTex = createFacadeTexture({ floors: 7, bays: 3 });
   const rightSignFacadeTex = createFacadeTexture({
@@ -765,11 +743,11 @@ export function initCampus3D({ onOpenHandshake }) {
   explodeSlider.addEventListener('input', (e) => { explodeAmount = Number(e.target.value) / 100; updateFloorVisuals(); });
 
   deptLegend.innerHTML = [
-    { name: 'Engineering / Labs', sub: 'Classrooms & Workshop', color: '#3B82F6' },
-    { name: 'Visual Arts', sub: 'Applied & Fine Art Studios', color: '#F97316' },
-    { name: 'Admin & Amenities', sub: 'Offices, Library & Canteen', color: '#0D9488' },
-    { name: 'Lift & Ramp', sub: 'Lifts 1–2, Ramp (004)', color: '#10B981' },
-    { name: 'Stairs & Utilities', sub: 'Stairs, Toilets, Gen, Pump', color: '#94A3B8' },
+    { name: 'Engineering / Labs', sub: 'Classrooms & Workshop', color: '#93B7F5' },
+    { name: 'Visual Arts', sub: 'Applied & Fine Art Studios', color: '#F7B48D' },
+    { name: 'Admin & Amenities', sub: 'Offices, Library & Canteen', color: '#8AD0C6' },
+    { name: 'Lift & Ramp', sub: 'Lifts 1–2, Ramp (004)', color: '#98D8B2' },
+    { name: 'Stairs & Utilities', sub: 'Stairs, Toilets, Gen, Pump', color: '#CBD5E1' },
   ].map((d) => `<div class="legend-item"><span class="legend-dot" style="background:${d.color};"></span><div class="legend-text"><strong>${d.name}</strong><span>${d.sub}</span></div></div>`).join('');
 
   // Camera Views
@@ -870,20 +848,20 @@ export function initCampus3D({ onOpenHandshake }) {
     toastTimeout = setTimeout(() => simToast.classList.add('hidden'), actionCb ? 6000 : 2600);
   }
 
-  // Mini Map
+  // Mini Map (Pastel theme)
   function drawMinimap() {
     const w = minimapCanvas.width; const h = minimapCanvas.height;
     mmCtx.clearRect(0, 0, w, h);
-    mmCtx.fillStyle = '#D5E1C8'; mmCtx.fillRect(0, 0, w, h);
+    mmCtx.fillStyle = '#E4EDDF'; mmCtx.fillRect(0, 0, w, h);
     const mx = (wx) => w * 0.5 + wx * 2.5;
     const mz = (wz) => h * 0.48 + wz * 2.4;
-    mmCtx.fillStyle = '#739C4C'; mmCtx.fillRect(mx(-28), mz(12), 72, 48);
-    mmCtx.fillStyle = '#B67B4D'; mmCtx.fillRect(mx(4.5), mz(12), 68, 48);
-    mmCtx.fillStyle = '#E1DACD';
+    mmCtx.fillStyle = '#A8D0A4'; mmCtx.fillRect(mx(-28), mz(12), 72, 48);
+    mmCtx.fillStyle = '#DFB193'; mmCtx.fillRect(mx(4.5), mz(12), 68, 48);
+    mmCtx.fillStyle = '#F2ECE1';
     mmCtx.fillRect(mx(-24), mz(-1), 50, 21);
     mmCtx.fillRect(mx(-6), mz(-8), 26, 17);
     mmCtx.fillRect(mx(4), mz(-1), 50, 21);
-    mmCtx.fillStyle = '#1D4ED8';
+    mmCtx.fillStyle = '#7FA8E8';
     mmCtx.beginPath(); mmCtx.arc(mx(avatarGroup.position.x), mz(avatarGroup.position.z), 4.2, 0, Math.PI * 2); mmCtx.fill();
     mmCtx.strokeStyle = '#FFFFFF'; mmCtx.lineWidth = 1.6; mmCtx.stroke();
     avatarCoordsEl.textContent = activeFloor === 'ALL' ? 'G+6' : activeFloor === 'G' ? 'G' : `F${activeFloor}`;
