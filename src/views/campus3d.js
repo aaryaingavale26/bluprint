@@ -737,7 +737,8 @@ export function initCampus3D({ onOpenHandshake }) {
     const gap = FLOOR_HEIGHT + explodeAmount * 1.55;
     floorLayers.forEach((fl) => {
       fl.targetY = fl.index * gap;
-      fl.group.visible = !activeFlObj || fl.index <= activeFlObj.index;
+      // Show ONLY the selected floor cleanly when one floor (G–6) is chosen!
+      fl.group.visible = !activeFlObj || fl.index === activeFlObj.index;
     });
 
     const flColor = (FLOORS.find((f) => f.id === activeDest.floor) || FLOORS[0]).color;
@@ -954,8 +955,8 @@ export function initCampus3D({ onOpenHandshake }) {
   });
   function moveCamera(pos, target) { camGoalPos = pos; camGoalTarget = target; }
 
-  // Info Card (clean one-click floor jumper + auto-close so floor plan is never covered!)
-  function openInfoCard(ud) {
+  // Info Card — shows ONLY the exact clicked floor & wing (never dumps other floors!)
+  function openInfoCard(ud, hitY = null) {
     buildingCard.classList.remove('hidden');
     if (ud.type === 'room') {
       const catColors = { eng: '#5B84D7', arts: '#E28A5B', admin: '#4EA599', access: '#58B080', util: '#8B98AB' };
@@ -972,35 +973,57 @@ export function initCampus3D({ onOpenHandshake }) {
         setFloor('ALL', true);
       });
     } else {
+      // Detect EXACT floor clicked from 3D height on the building!
+      const floorOrder = ['G', '1', '2', '3', '4', '5', '6'];
+      const floorIdx = hitY === null ? 0 : Math.min(6, Math.max(0, Math.floor(hitY / (BLD_H / 7))));
+      const floorId = floorOrder[floorIdx];
+      const flObj = FLOORS[floorIdx];
+      const bp = FLOOR_ROOMS[floorId] || {};
+
+      // Pick ONLY rooms from the clicked wing on THAT ONE floor!
+      const t = (ud.title || '').toLowerCase();
+      let wingName = 'A-Wing';
+      let wingRooms = [];
+      if (t.includes('b-wing')) {
+        wingName = 'B-Wing';
+        wingRooms = [...(bp.wingW || []), ...(bp.wingS || []), ...(bp.wingM || [])];
+      } else if (t.includes('central')) {
+        wingName = 'Central Lift Core';
+        wingRooms = [...(bp.wingK || [])];
+      } else {
+        wingName = 'A-Wing';
+        wingRooms = [...(bp.wingA || [])];
+      }
+
+      const catColors = { eng: '#5B84D7', arts: '#E28A5B', admin: '#4EA599', access: '#58B080', util: '#8B98AB' };
+      const shownRooms = wingRooms.filter((r) => !String(r.no).startsWith('WC') && !String(r.no).startsWith('ST'));
+
       buildingCardContent.innerHTML = `
         <div class="bc-head">
-          <div class="bc-icon" style="background:rgba(176,90,99,0.14);border:1.5px solid #B05A63;color:#B05A63;font-family:var(--font-mono);font-weight:800;font-size:13px;">G+6</div>
-          <div><div class="bc-title">${ud.title}</div><div class="bc-sub">VPPCOE&amp;VA · Sion, Mumbai</div></div>
+          <div class="bc-icon" style="background:${flObj.color}22;border:1.5px solid ${flObj.color};color:${flObj.color};font-family:var(--font-mono);font-weight:800;font-size:15px;">${floorId}</div>
+          <div>
+            <div class="bc-title">${wingName} · ${flObj.name}</div>
+            <div class="bc-sub">Rooms on this floor only</div>
+          </div>
         </div>
-        <div class="bc-desc">${ud.desc}</div>
-        <div style="font-family:var(--font-mono);font-size:9.5px;font-weight:700;color:var(--text-muted);letter-spacing:0.08em;margin-bottom:6px;">JUMP TO FLOOR PLAN</div>
-        <div style="display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin-bottom:9px;">
-          ${FLOORS.map((f) => `<button class="fl-pill card-fl-jump" data-fl="${f.id}" style="padding:6px 0;background:${f.color}22;border-color:${f.color}88;color:var(--text);">${f.id}</button>`).join('')}
+        <div class="bc-rooms" style="max-height:190px;overflow-y:auto;margin-bottom:10px;">
+          ${shownRooms.map((r) => `
+            <div class="bc-room-row">
+              <div class="bc-room-left">
+                <span class="bc-fl-chip" style="background:${catColors[r.cat] || '#64748B'};">${r.no}</span>
+                <div class="bc-room-no">${r.label}</div>
+              </div>
+            </div>
+          `).join('')}
         </div>
-        <button id="cardOpenBpBtn" class="primary-btn sm" style="width:100%;">Open Floor Plan (G–6) →</button>`;
-
-      buildingCardContent.querySelectorAll('.card-fl-jump').forEach((btn) => {
-        btn.addEventListener('click', (ev) => {
-          ev.stopPropagation();
-          const fid = btn.dataset.fl;
-          buildingCard.classList.add('hidden');
-          stopFloorTour();
-          setFloor(fid, true);
-          showToast(`Opened ${fid === 'G' ? 'Ground Floor' : 'Floor ' + fid} blueprint`);
-        });
-      });
+        <button id="cardOpenBpBtn" class="primary-btn sm" style="width:100%;">Open ${flObj.name} Blueprint →</button>`;
 
       document.getElementById('cardOpenBpBtn').addEventListener('click', (ev) => {
         ev.stopPropagation();
         buildingCard.classList.add('hidden');
         stopFloorTour();
-        setFloor('G', true);
-        showToast('Opened Ground Floor blueprint (use left › arrow for more)');
+        setFloor(floorId, true);
+        showToast(`Opened ${flObj.name} blueprint`);
       });
     }
   }
@@ -1047,7 +1070,7 @@ export function initCampus3D({ onOpenHandshake }) {
       const extHits = raycaster.intersectObjects(exteriorGroup.children, true);
       for (const h of extHits) {
         const info = findHitInfo(h.object);
-        if (info) { openInfoCard(info); return; }
+        if (info) { openInfoCard(info, h.point.y); return; }
       }
     } else {
       const visRooms = clickableRooms.filter((m) => {
