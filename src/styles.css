@@ -771,10 +771,17 @@ kbd {
 #minimapCanvas {
   width: 184px;
   height: 148px;
-  border-radius: 9px;
+  border-radius: 10px;
   display: block;
-  background: rgba(2, 6, 23, 0.48);
-  border: 1px solid var(--border);
+  background: #EBF2E6;
+  border: 1px solid var(--border-strong);
+  cursor: pointer;
+  transition: box-shadow 0.2s ease, border-color 0.2s ease;
+}
+
+#minimapCanvas:hover {
+  border-color: #7FA8E8;
+  box-shadow: 0 0 0 2px rgba(127, 168, 232, 0.25);
 }
 
 /* Friendly Mouse Control Bar */

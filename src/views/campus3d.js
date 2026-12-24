@@ -1015,22 +1015,163 @@ export function initCampus3D({ onOpenHandshake }) {
     toastTimeout = setTimeout(() => simToast.classList.add('hidden'), actionCb ? 6000 : 2600);
   }
 
-  // Mini Map (Pastel theme)
+  // ==================== NEAT INTERACTIVE MINI-MAP (CLICK TO WALK!) ====================
+  const MM_W = 184;
+  const MM_H = 148;
+  const mmDpr = Math.min(window.devicePixelRatio || 1, 2);
+  minimapCanvas.width = MM_W * mmDpr;
+  minimapCanvas.height = MM_H * mmDpr;
+  mmCtx.setTransform(mmDpr, 0, 0, mmDpr, 0, 0);
+
+  const mmScale = 2.65;
+  const mx = (wx) => MM_W * 0.5 + wx * mmScale;
+  const mz = (wz) => MM_H * 0.45 + wz * mmScale;
+  const invMx = (px) => (px - MM_W * 0.5) / mmScale;
+  const invMz = (py) => (py - MM_H * 0.45) / mmScale;
+
+  // Click anywhere on the Mini-Map to move your person there immediately!
+  minimapCanvas.addEventListener('click', (e) => {
+    const r = minimapCanvas.getBoundingClientRect();
+    const px = ((e.clientX - r.left) / r.width) * MM_W;
+    const py = ((e.clientY - r.top) / r.height) * MM_H;
+    const tx = THREE.MathUtils.clamp(invMx(px), -28, 28);
+    const tz = THREE.MathUtils.clamp(invMz(py), -18, 30);
+    isWalkingRoute = false;
+    btnWalk.innerHTML = '<span>▶ Walk There</span>';
+    clickWalkTarget = new THREE.Vector3(tx, blueprintGroup.visible ? activeRouteY : 0.1, tz);
+    walkTargetRing.position.set(tx, blueprintGroup.visible ? activeRouteY : 0.15, tz);
+    walkTargetRingTimer = 1.2;
+    moveCamera(
+      new THREE.Vector3(tx * 0.7 + 4, blueprintGroup.visible ? 42 : 24, tz * 0.7 + 34),
+      new THREE.Vector3(tx * 0.65, blueprintGroup.visible ? activeRouteY : 5.0, tz * 0.65)
+    );
+  });
+
   function drawMinimap() {
-    const w = minimapCanvas.width; const h = minimapCanvas.height;
-    mmCtx.clearRect(0, 0, w, h);
-    mmCtx.fillStyle = '#E4EDDF'; mmCtx.fillRect(0, 0, w, h);
-    const mx = (wx) => w * 0.5 + wx * 2.5;
-    const mz = (wz) => h * 0.48 + wz * 2.4;
-    mmCtx.fillStyle = '#A8D0A4'; mmCtx.fillRect(mx(-28), mz(12), 72, 48);
-    mmCtx.fillStyle = '#DFB193'; mmCtx.fillRect(mx(4.5), mz(12), 68, 48);
-    mmCtx.fillStyle = '#F2ECE1';
-    mmCtx.fillRect(mx(-24), mz(-1), 50, 21);
-    mmCtx.fillRect(mx(-6), mz(-8), 26, 17);
-    mmCtx.fillRect(mx(4), mz(-1), 50, 21);
-    mmCtx.fillStyle = '#7FA8E8';
-    mmCtx.beginPath(); mmCtx.arc(mx(avatarGroup.position.x), mz(avatarGroup.position.z), 4.2, 0, Math.PI * 2); mmCtx.fill();
-    mmCtx.strokeStyle = '#FFFFFF'; mmCtx.lineWidth = 1.6; mmCtx.stroke();
+    mmCtx.clearRect(0, 0, MM_W, MM_H);
+
+    if (!blueprintGroup.visible) {
+      // Exterior crisp architectural site map matching the real VPPCOE&VA photo
+      mmCtx.fillStyle = '#EBF2E6';
+      mmCtx.fillRect(0, 0, MM_W, MM_H);
+
+      // Building perimeter apron
+      mmCtx.fillStyle = '#E4DDD2';
+      mmCtx.fillRect(mx(-27), mz(-17), 54 * mmScale, 28 * mmScale);
+
+      // Pastel sage lawn + colorful curb strip
+      mmCtx.fillStyle = '#A8D0A4';
+      mmCtx.strokeStyle = '#7FB27B';
+      mmCtx.lineWidth = 1;
+      mmCtx.fillRect(mx(-27), mz(11.5), 29 * mmScale, 19 * mmScale);
+      mmCtx.strokeRect(mx(-27), mz(11.5), 29 * mmScale, 19 * mmScale);
+      const curbCols = ['#93C5FD', '#FDE68A', '#86EFAC', '#FDA4AF', '#FDBA74'];
+      for (let i = 0; i < 15; i++) {
+        mmCtx.fillStyle = curbCols[i % curbCols.length];
+        mmCtx.fillRect(mx(-27 + i * 1.93), mz(10.8), 1.93 * mmScale, 1.3 * mmScale);
+      }
+
+      // Pastel peach sports ground
+      mmCtx.fillStyle = '#DFB193';
+      mmCtx.strokeStyle = '#C99574';
+      mmCtx.fillRect(mx(4.5), mz(11.5), 26 * mmScale, 19 * mmScale);
+      mmCtx.strokeRect(mx(4.5), mz(11.5), 26 * mmScale, 19 * mmScale);
+
+      // Diagonal walkway & entrance tile
+      mmCtx.save();
+      mmCtx.translate(mx(3.2), mz(20));
+      mmCtx.rotate(-0.26);
+      mmCtx.fillStyle = '#EFE3D2';
+      mmCtx.fillRect(-3.5, -28, 7, 56);
+      mmCtx.restore();
+      mmCtx.fillStyle = '#DAB8A6';
+      mmCtx.fillRect(mx(-3.8), mz(1.5), 7.2 * mmScale, 6.2 * mmScale);
+
+      // Building helper with crisp dark border
+      const box = (x, z, bw, bd, fill, rot = 0) => {
+        mmCtx.save();
+        mmCtx.translate(mx(x), mz(z));
+        mmCtx.rotate(-rot);
+        mmCtx.fillStyle = fill;
+        mmCtx.strokeStyle = '#64748B';
+        mmCtx.lineWidth = 1.2;
+        mmCtx.fillRect((-bw / 2) * mmScale, (-bd / 2) * mmScale, bw * mmScale, bd * mmScale);
+        mmCtx.strokeRect((-bw / 2) * mmScale, (-bd / 2) * mmScale, bw * mmScale, bd * mmScale);
+        mmCtx.restore();
+      };
+
+      // Rear annexes
+      box(-18.5, -9.8, 12.2, 11.4, '#ECE4D6', 0.12);
+      box(18.0, -8.6, 12.6, 10.6, '#ECE4D6', -0.1);
+      // Main wings + center connector
+      box(-14.2, 3.2, 20.4, 8.4, '#F5EFE4', 0.12);
+      box(-1.0, -4.2, 10.6, 7.4, '#F5EFE4', -0.05);
+      box(13.8, 3.8, 20.8, 8.6, '#F5EFE4', -0.1);
+      // Solar roof accent on B-Wing
+      box(-9.6, 3.0, 9.2, 5.4, '#6E94B8', 0.12);
+      // Blue shed roof on center
+      box(-1.0, -4.6, 7.4, 4.6, '#8FC1E3', -0.05);
+      // Teal awning on A-Wing front
+      mmCtx.fillStyle = '#7CB8BC';
+      mmCtx.fillRect(mx(6.0), mz(7.8), 14 * mmScale, 2.0 * mmScale);
+
+      // Subtle crisp micro-labels
+      mmCtx.textAlign = 'center';
+      mmCtx.textBaseline = 'middle';
+      mmCtx.fillStyle = '#334155';
+      mmCtx.font = '700 8px "JetBrains Mono", monospace';
+      mmCtx.fillText('B', mx(-19.5), mz(3.2));
+      mmCtx.fillText('A', mx(14.0), mz(3.8));
+      mmCtx.fillStyle = '#3D6B3B';
+      mmCtx.fillText('Lawn', mx(-12.5), mz(21.0));
+      mmCtx.fillStyle = '#8C5837';
+      mmCtx.fillText('Ground', mx(17.5), mz(21.0));
+    } else {
+      // Exact Blueprint Wing Mini-Map when a floor (G–6) is open!
+      mmCtx.fillStyle = '#F5F7FA';
+      mmCtx.fillRect(0, 0, MM_W, MM_H);
+
+      const bpRect = (fk, x0, z0, rw, rd, col) => {
+        const f = WING_FRAMES[fk];
+        mmCtx.save();
+        mmCtx.translate(mx(f.x), mz(f.z));
+        mmCtx.rotate(-f.rotY);
+        mmCtx.fillStyle = col;
+        mmCtx.strokeStyle = '#64748B';
+        mmCtx.lineWidth = 1;
+        mmCtx.fillRect(x0 * mmScale, z0 * mmScale, rw * mmScale, rd * mmScale);
+        mmCtx.strokeRect(x0 * mmScale, z0 * mmScale, rw * mmScale, rd * mmScale);
+        mmCtx.restore();
+      };
+      bpRect('W', -3.1, -8.5, 5.4, 17.5, '#93B7F5');
+      bpRect('S', -5.6, -1.8, 10.6, 3.8, '#8AD0C6');
+      bpRect('M', -10.2, -2.6, 21.0, 4.8, '#93B7F5');
+      bpRect('K', -3.4, -3.2, 6.8, 5.4, '#98D8B2');
+      bpRect('A', -2.6, -10.8, 5.4, 22.0, activeFloor === '4' || activeFloor === '5' ? '#F7B48D' : '#8AD0C6');
+
+      // Live route line inside mini-map
+      const raw = DEST_ROUTES[activeDest.id] || DEST_ROUTES['computer-lab'];
+      const pts = routeMode === 'accessible' ? raw.accessible : raw.standard;
+      mmCtx.strokeStyle = routeMode === 'accessible' ? '#3FA16D' : '#5B84D7';
+      mmCtx.lineWidth = 2.2;
+      mmCtx.beginPath();
+      pts.forEach(([px, pz], idx) => (idx === 0 ? mmCtx.moveTo(mx(px), mz(pz)) : mmCtx.lineTo(mx(px), mz(pz))));
+      mmCtx.stroke();
+
+      const end = pts[pts.length - 1];
+      mmCtx.fillStyle = routeMode === 'accessible' ? '#3FA16D' : '#5B84D7';
+      mmCtx.beginPath(); mmCtx.arc(mx(end[0]), mz(end[1]), 3.5, 0, Math.PI * 2); mmCtx.fill();
+    }
+
+    // Live person indicator
+    mmCtx.fillStyle = '#2563EB';
+    mmCtx.beginPath();
+    mmCtx.arc(mx(avatarGroup.position.x), mz(avatarGroup.position.z), 4.4, 0, Math.PI * 2);
+    mmCtx.fill();
+    mmCtx.strokeStyle = '#FFFFFF';
+    mmCtx.lineWidth = 1.8;
+    mmCtx.stroke();
+
     avatarCoordsEl.textContent = activeFloor === 'ALL' ? 'G+6' : activeFloor === 'G' ? 'G' : `F${activeFloor}`;
   }
 
