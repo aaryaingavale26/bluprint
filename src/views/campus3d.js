@@ -1,154 +1,125 @@
-// View 1: Clean, Realistic Interactive 3D Campus Map (Three.js)
-// Modern architectural diorama — NO holograms, NO floating pipes, NO rainbow stripes!
-// Flat map-style route ribbon · Clean dollhouse floor cutaway · One-click visit to every building
+// View 1: Exact 1:1 3D Architectural Extrusion of the VPPCOE&VA Blueprint (Pages 7–13)
+// Architect P. M. Gajeralwar · Approval CE/2828/BPES/AL · C.T.S. No. 126/1 · Ground + 6 Floors
+// ZERO imagined scenery — strictly A-Wing, B-Wing (West Arm + Spur + Angled Bar), Knuckle (Lifts/Toilets),
+// 3 Stair Cores, Ground Floor Ramp (004), Generator, Pump Room, Corridors, and Open-to-Sky Courtyard.
 
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { GLTFExporter } from 'three/examples/jsm/exporters/GLTFExporter.js';
-import {
-  DEPARTMENTS,
-  FLOORS,
-  DESTINATIONS,
-  QR_POLES,
-} from '../data/campusData.js';
+import { DEPARTMENTS, FLOORS, DESTINATIONS, QR_POLES } from '../data/campusData.js';
+import { FLOOR_HEIGHT, CAT_COLORS, WING_FRAMES, FLOOR_ROOMS } from '../data/blueprintLayout.js';
 import { getDeptIconSVG } from '../assets/icons.js';
 
-const FLOOR_HEIGHT = 1.9;
-
-// Calm matte building colors (clear department identity without neon glare)
-const DEPT_MAT_COLORS = {
-  eng: 0x3b82f6,   // Clean Royal Blue
-  arts: 0xf97316,  // Warm Coral Orange
-  admin: 0x0d9488, // Calm Teal
-  access: 0x10b981,
-  emerg: 0xdc2626,
-};
-
-function createLabelSprite(text, color = '#2563EB', small = false) {
+// Crisp top-face texture printing exact room number & name directly onto each room block
+function createRoomLabelTexture(roomNo, roomLabel, cat) {
   const c = document.createElement('canvas');
-  c.width = small ? 280 : 256;
-  c.height = small ? 48 : 54;
+  c.width = 256;
+  c.height = 128;
   const ctx = c.getContext('2d');
 
-  ctx.fillStyle = 'rgba(255, 255, 255, 0.96)';
+  const bgMap = {
+    eng: '#EFF6FF',
+    arts: '#FFF7ED',
+    admin: '#F0FDFA',
+    access: '#ECFDF5',
+    util: '#F1F5F9',
+  };
+  const strokeMap = {
+    eng: '#2563EB',
+    arts: '#EA580C',
+    admin: '#0D9488',
+    access: '#059669',
+    util: '#64748B',
+  };
+
+  ctx.fillStyle = bgMap[cat] || '#F8FAFC';
+  ctx.fillRect(0, 0, c.width, c.height);
+
+  // Subtle architectural border
+  ctx.strokeStyle = strokeMap[cat] || '#475569';
+  ctx.lineWidth = 8;
+  ctx.strokeRect(4, 4, c.width - 8, c.height - 8);
+
+  // Room Number
+  ctx.fillStyle = strokeMap[cat] || '#0F172A';
+  ctx.font = '800 34px "JetBrains Mono", ui-monospace, monospace';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(roomNo, c.width / 2, 46);
+
+  // Room Name
+  ctx.fillStyle = '#0F172A';
+  ctx.font = '700 22px "Plus Jakarta Sans", system-ui, sans-serif';
+  ctx.fillText(roomLabel.length > 16 ? roomLabel.slice(0, 15) + '…' : roomLabel, c.width / 2, 88);
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.anisotropy = 4;
+  return tex;
+}
+
+// Flat printed ground-plan text (e.g., "OPEN TO SKY", "B WING", "A WING", "RAMP")
+function createGroundTextMesh(text, w, d, color = '#475569', bg = null) {
+  const c = document.createElement('canvas');
+  c.width = 512;
+  c.height = 160;
+  const ctx = c.getContext('2d');
+  if (bg) {
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, c.width, c.height);
+  }
+  ctx.fillStyle = color;
+  ctx.font = '800 58px "JetBrains Mono", ui-monospace, monospace';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(text, c.width / 2, c.height / 2);
+
+  const tex = new THREE.CanvasTexture(c);
+  const mesh = new THREE.Mesh(
+    new THREE.PlaneGeometry(w, d),
+    new THREE.MeshBasicMaterial({ map: tex, transparent: !bg, depthWrite: false })
+  );
+  mesh.rotation.x = -Math.PI / 2;
+  return mesh;
+}
+
+function createWingLabelSprite(text, color = '#0F172A') {
+  const c = document.createElement('canvas');
+  c.width = 260;
+  c.height = 54;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = 'rgba(255,255,255,0.95)';
   ctx.beginPath();
-  ctx.roundRect(5, 5, c.width - 10, c.height - 10, 20);
+  ctx.roundRect(5, 5, c.width - 10, c.height - 10, 18);
   ctx.fill();
   ctx.strokeStyle = color;
   ctx.lineWidth = 3.5;
   ctx.stroke();
-
   ctx.fillStyle = color;
-  ctx.beginPath();
-  ctx.arc(small ? 26 : 30, c.height / 2, small ? 5.5 : 6.8, 0, Math.PI * 2);
-  ctx.fill();
-
-  ctx.fillStyle = '#0F172A';
-  ctx.font = `700 ${small ? 19 : 22}px "Plus Jakarta Sans", system-ui, sans-serif`;
+  ctx.font = '800 23px "Plus Jakarta Sans", system-ui, sans-serif';
+  ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillText(text, small ? 40 : 46, c.height / 2 + 1);
+  ctx.fillText(text, c.width / 2, c.height / 2 + 1);
 
   const tex = new THREE.CanvasTexture(c);
-  tex.anisotropy = 4;
   const mat = new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false });
-  const sprite = new THREE.Sprite(mat);
-  sprite.scale.set(small ? 4.1 : 4.2, small ? 0.72 : 0.88, 1);
-  sprite.renderOrder = 16;
-  return sprite;
+  const spr = new THREE.Sprite(mat);
+  spr.scale.set(4.5, 0.94, 1);
+  spr.renderOrder = 16;
+  return spr;
 }
 
-const FLOOR_ROOM_PINS = {
-  G: [
-    { label: '010 Principal', x: 10.6, z: 4.5, color: '#0D9488' },
-    { label: '019 Computer Lab', x: 10.6, z: 9.8, color: '#2563EB' },
-    { label: '006-B Canteen', x: 0.2, z: -4.2, color: '#0D9488' },
-    { label: '001 Workshop', x: -12.6, z: 2.0, color: '#2563EB' },
-  ],
-  1: [
-    { label: '113 Central Library', x: 10.6, z: 7.4, color: '#0D9488' },
-    { label: '112 Lab', x: 10.6, z: 0.4, color: '#2563EB' },
-    { label: '105–109 Labs', x: -4.2, z: -5.8, color: '#2563EB' },
-    { label: '101–103 Labs', x: -12.6, z: -0.6, color: '#2563EB' },
-  ],
-  2: [
-    { label: '216 Seminar Hall', x: 10.6, z: 9.0, color: '#0D9488' },
-    { label: '215 Placement', x: 10.6, z: 5.0, color: '#0D9488' },
-    { label: '206–207 Physics/Mech', x: -4.2, z: -5.8, color: '#2563EB' },
-    { label: '201–203 Labs', x: -12.6, z: -0.8, color: '#2563EB' },
-  ],
-  3: [
-    { label: '314 Art Studio', x: 10.6, z: 3.4, color: '#F97316' },
-    { label: '315 Girls Room', x: 10.6, z: 8.2, color: '#0D9488' },
-    { label: '305–307 Labs', x: -4.2, z: -5.8, color: '#2563EB' },
-    { label: '301–303 Labs', x: -12.6, z: -0.8, color: '#2563EB' },
-  ],
-  4: [
-    { label: '411–412 Display Gallery', x: 10.6, z: 2.2, color: '#F97316' },
-    { label: '415 Craft Center', x: 10.6, z: 7.4, color: '#F97316' },
-    { label: '405 Fine Art Studio', x: -7.5, z: -3.2, color: '#F97316' },
-    { label: '402–403 Drawing Hall', x: -12.6, z: 1.0, color: '#2563EB' },
-  ],
-  5: [
-    { label: '516 Painting Studio', x: 10.6, z: 9.2, color: '#F97316' },
-    { label: '515 Applied Studio', x: 10.6, z: 5.2, color: '#F97316' },
-    { label: '504 Common Workshop', x: -6.4, z: -4.4, color: '#F97316' },
-    { label: '506–507 Studios', x: -12.6, z: -0.5, color: '#F97316' },
-  ],
-  6: [
-    { label: '616 Digital Library', x: 10.6, z: 8.8, color: '#2563EB' },
-    { label: '611 Law Office', x: 10.6, z: 0.4, color: '#0D9488' },
-    { label: '607 Computer Ctr', x: -3.8, z: -5.8, color: '#2563EB' },
-    { label: '602 Auditorium', x: -12.6, z: -1.0, color: '#2563EB' },
-  ],
+// Blueprint corridor waypoints (matches actual A-Wing & B-Wing passages!)
+const BP_PATHS = {
+  'computer-lab': [[7.95, 16.0], [7.95, 18.8], [10.4, 18.8]],
+  'visual-arts-studio': [[7.95, 16.0], [7.95, -0.5], [5.0, -2.8]],
+  'painting-studio': [[7.95, 16.0], [7.95, -0.5], [5.0, -2.8]],
+  'auditorium': [[7.95, 16.0], [7.95, -0.5], [5.0, -2.8], [-4.5, -7.2], [-14.4, -7.2], [-14.4, -6.6]],
+  'cafeteria': [[7.95, 16.0], [7.95, -0.5], [4.6, -2.8], [1.8, -5.8]],
+  'library': [[7.95, 16.0], [7.95, -0.5], [5.0, -2.8]],
+  'workshop': [[7.95, 16.0], [-4.2, 4.0], [-14.4, -3.5], [-16.5, -8.5]],
+  'accessible-restroom': [[7.95, 16.0], [7.95, 1.0], [8.6, -2.2]],
+  'exam-section': [[-5.6, 4.8], [-8.8, 2.2], [-12.2, 0.2]],
 };
-
-// Clean subdivided architectural rooms inside each wing
-function buildDetailedRooms({ w, d, count, deptPattern, floorObj }) {
-  const roomGroup = new THREE.Group();
-  const gap = 0.24;
-  const alongZ = d >= w;
-  const roomLen = (alongZ ? d : w) / count;
-  const innerSpan = (alongZ ? w : d) - 0.55;
-  const meshes = [];
-
-  for (let i = 0; i < count; i++) {
-    const dk = deptPattern[i % deptPattern.length];
-    const rw = alongZ ? innerSpan : roomLen - gap;
-    const rd = alongZ ? roomLen - gap : innerSpan;
-    const offset = -(alongZ ? d : w) / 2 + roomLen * (i + 0.5);
-
-    const mat = new THREE.MeshStandardMaterial({
-      color: DEPT_MAT_COLORS[dk] || 0x3b82f6,
-      roughness: 0.58,
-      metalness: 0.04,
-    });
-    const roomMesh = new THREE.Mesh(
-      new THREE.BoxGeometry(rw, FLOOR_HEIGHT - 0.34, rd),
-      mat
-    );
-    roomMesh.position.set(
-      alongZ ? 0.16 : offset,
-      (FLOOR_HEIGHT - 0.34) / 2 + 0.14,
-      alongZ ? offset : -0.16
-    );
-    roomMesh.castShadow = true;
-    roomMesh.receiveShadow = true;
-    roomMesh.userData = { type: 'department', deptKey: dk, floorId: floorObj.id, floorIndex: floorObj.index };
-    roomGroup.add(roomMesh);
-    meshes.push(roomMesh);
-
-    // Subtle crisp glass windows (solid matte-sky blue-grey, NO glow!)
-    const winMat = new THREE.MeshStandardMaterial({
-      color: 0xdbeafe,
-      roughness: 0.2,
-      metalness: 0.35,
-    });
-    const win = new THREE.Mesh(new THREE.BoxGeometry(rw + 0.05, 0.44, rd + 0.05), winMat);
-    win.position.set(roomMesh.position.x, FLOOR_HEIGHT * 0.58, roomMesh.position.z);
-    roomGroup.add(win);
-  }
-  return { roomGroup, meshes };
-}
 
 export function initCampus3D({ onOpenHandshake }) {
   const wrap = document.getElementById('campus3d-canvas-wrap');
@@ -177,9 +148,9 @@ export function initCampus3D({ onOpenHandshake }) {
   const zoomOutBtn = document.getElementById('zoomOutBtn');
   const rotLeftBtn = document.getElementById('rotLeftBtn');
   const rotRightBtn = document.getElementById('rotRightBtn');
+  const exportGlbBtn = document.getElementById('exportGlbBtn');
 
-  // State
-  let activeDest = DESTINATIONS[0]; // Computer Lab (clean ground route to start!)
+  let activeDest = DESTINATIONS[0];
   let routeMode = 'standard';
   let activeFloor = 'ALL';
   let explodeAmount = 0;
@@ -187,20 +158,19 @@ export function initCampus3D({ onOpenHandshake }) {
   let walkProgress = 0;
   let clickWalkTarget = null;
   let qrCycleIdx = 0;
-  let isLightMode = true;
   let active = true;
   let isFloorTourRunning = false;
   let floorTourTimer = null;
   let floorTourStep = 0;
 
-  // Scene — Calm, bright, natural architectural sky
+  // Clean Light Architectural Drafting Table Background
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color(0xe3ebf4);
-  scene.fog = new THREE.FogExp2(0xe3ebf4, 0.0042);
+  scene.background = new THREE.Color(0xeef2f7);
+  scene.fog = new THREE.FogExp2(0xeef2f7, 0.0032);
 
-  const camera = new THREE.PerspectiveCamera(38, wrap.clientWidth / Math.max(1, wrap.clientHeight), 0.5, 260);
-  // Wide high 3/4 bird's-eye angle looking straight INTO the courtyard & ALL buildings!
-  camera.position.set(14, 38, 48);
+  const camera = new THREE.PerspectiveCamera(38, wrap.clientWidth / Math.max(1, wrap.clientHeight), 0.5, 280);
+  // Centered elevated view showing the exact A-Wing / B-Wing / Open-to-Sky L-shape!
+  camera.position.set(10, 44, 48);
 
   const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
@@ -218,13 +188,10 @@ export function initCampus3D({ onOpenHandshake }) {
   controls.enablePan = true;
   controls.enableZoom = true;
   controls.enableRotate = true;
-  controls.rotateSpeed = 0.85;
-  controls.zoomSpeed = 1.0;
-  controls.panSpeed = 0.9;
-  controls.maxPolarAngle = Math.PI * 0.47;
+  controls.maxPolarAngle = Math.PI * 0.48;
   controls.minDistance = 8;
-  controls.maxDistance = 100;
-  controls.target.set(0.0, 3.0, 2.5);
+  controls.maxDistance = 120;
+  controls.target.set(-2.5, 4.0, 1.5);
   controls.update();
 
   let camGoalPos = null;
@@ -238,391 +205,244 @@ export function initCampus3D({ onOpenHandshake }) {
     renderer.domElement.style.cursor = 'grab';
   });
 
-  // Soft Natural Sun Lighting
-  const hemiLight = new THREE.HemisphereLight(0xffffff, 0xa8b6c7, 1.2);
+  // Soft crisp studio lighting
+  const hemiLight = new THREE.HemisphereLight(0xffffff, 0xb6c3d1, 1.25);
   scene.add(hemiLight);
 
-  const dirLight = new THREE.DirectionalLight(0xfffaf0, 1.35);
-  dirLight.position.set(28, 52, 26);
+  const dirLight = new THREE.DirectionalLight(0xfffcf7, 1.25);
+  dirLight.position.set(30, 56, 28);
   dirLight.castShadow = true;
   dirLight.shadow.mapSize.width = 2048;
   dirLight.shadow.mapSize.height = 2048;
   dirLight.shadow.camera.near = 10;
-  dirLight.shadow.camera.far = 120;
-  const sd = 34;
+  dirLight.shadow.camera.far = 140;
+  const sd = 38;
   dirLight.shadow.camera.left = -sd;
   dirLight.shadow.camera.right = sd;
   dirLight.shadow.camera.top = sd;
   dirLight.shadow.camera.bottom = -sd;
-  dirLight.shadow.bias = -0.0005;
+  dirLight.shadow.bias = -0.0004;
   scene.add(dirLight);
 
-  const fillLight = new THREE.DirectionalLight(0xcfe0f5, 0.5);
-  fillLight.position.set(-28, 22, -20);
+  const fillLight = new THREE.DirectionalLight(0xd6e4f5, 0.5);
+  fillLight.position.set(-30, 24, -22);
   scene.add(fillLight);
 
-  const clickableBuildings = [];
-  const walkableGroundMeshes = [];
+  const clickableRooms = [];
+  const walkableGround = [];
   const floorLayers = [];
-  const roofObjects = [];
-  const activeRoomPinGroup = new THREE.Group();
-  scene.add(activeRoomPinGroup);
 
-  // ==================== GROUND, COURTYARD, ROAD & PARKING ====================
-  const plinthMat = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.8 });
-  const plinth = new THREE.Mesh(new THREE.BoxGeometry(48, 1.2, 42), plinthMat);
-  plinth.position.set(0, -0.62, 1.5);
-  plinth.receiveShadow = true;
-  scene.add(plinth);
+  // ==================== ARCHITECTURAL BLUEPRINT BASE SHEET (NO IMAGINED SCENERY) ====================
+  const sheet = new THREE.Mesh(
+    new THREE.BoxGeometry(50, 0.6, 48),
+    new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.9 })
+  );
+  sheet.position.set(-2.5, -0.32, 1.5);
+  sheet.receiveShadow = true;
+  scene.add(sheet);
 
-  const groundMat = new THREE.MeshStandardMaterial({ color: 0xecf1f6, roughness: 0.92 });
-  const ground = new THREE.Mesh(new THREE.PlaneGeometry(46, 40), groundMat);
-  ground.rotation.x = -Math.PI / 2;
-  ground.position.set(0, 0.01, 1.5);
-  ground.receiveShadow = true;
-  scene.add(ground);
-  walkableGroundMeshes.push(ground);
+  const groundPlane = new THREE.Mesh(
+    new THREE.PlaneGeometry(50, 48),
+    new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.95 })
+  );
+  groundPlane.rotation.x = -Math.PI / 2;
+  groundPlane.position.set(-2.5, 0.01, 1.5);
+  groundPlane.receiveShadow = true;
+  scene.add(groundPlane);
+  walkableGround.push(groundPlane);
 
-  // Very subtle architectural paving grid
-  const gridHelper = new THREE.GridHelper(46, 23, 0xd4dde7, 0xe1e8ef);
-  gridHelper.position.set(0, 0.02, 1.5);
+  // Subtle CAD drafting grid
+  const gridHelper = new THREE.GridHelper(48, 24, 0xcbd5e1, 0xe2e8f0);
+  gridHelper.position.set(-2.5, 0.02, 1.5);
   scene.add(gridHelper);
 
-  // Road
-  const roadMat = new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.9 });
-  const road = new THREE.Mesh(new THREE.BoxGeometry(46, 0.08, 5.2), roadMat);
-  road.position.set(0, 0.04, 18.8);
-  road.receiveShadow = true;
-  scene.add(road);
-  walkableGroundMeshes.push(road);
+  // Ground-printed blueprint text labels (EXACTLY from Page 7!)
+  const openSkyLbl = createGroundTextMesh('OPEN TO SKY', 8.5, 2.6, '#64748B');
+  openSkyLbl.position.set(-1.5, 0.04, 1.8);
+  scene.add(openSkyLbl);
 
-  const dashMat = new THREE.MeshBasicMaterial({ color: 0xe2e8f0 });
-  for (let x = -20; x <= 20; x += 3.5) {
-    const dash = new THREE.Mesh(new THREE.PlaneGeometry(1.8, 0.16), dashMat);
-    dash.rotation.x = -Math.PI / 2;
-    dash.position.set(x, 0.09, 18.8);
-    scene.add(dash);
-  }
+  const bWingFloorLbl = createGroundTextMesh('B WING', 6.5, 2.0, '#1E40AF');
+  bWingFloorLbl.position.set(-16.8, 0.04, 4.5);
+  scene.add(bWingFloorLbl);
 
-  // Entry Walkway (Warm Stone)
-  const walkMat = new THREE.MeshStandardMaterial({ color: 0xd1dae5, roughness: 0.78 });
-  const entryWalk = new THREE.Mesh(new THREE.BoxGeometry(6.0, 0.06, 12.2), walkMat);
-  entryWalk.position.set(0, 0.035, 10.6);
-  entryWalk.receiveShadow = true;
-  scene.add(entryWalk);
-  walkableGroundMeshes.push(entryWalk);
+  const aWingFloorLbl = createGroundTextMesh('A WING', 6.5, 2.0, '#0F766E');
+  aWingFloorLbl.position.set(11.0, 0.04, 22.8);
+  scene.add(aWingFloorLbl);
 
-  // Clean Courtyard Lawn & Stone Plaza
-  const courtLawn = new THREE.Mesh(
-    new THREE.CylinderGeometry(6.0, 6.1, 0.09, 48),
-    new THREE.MeshStandardMaterial({ color: 0xa7d7be, roughness: 0.85 })
-  );
-  courtLawn.position.set(0, 0.045, 2.2);
-  courtLawn.receiveShadow = true;
-  scene.add(courtLawn);
-  walkableGroundMeshes.push(courtLawn);
-
-  const courtOuter = new THREE.Mesh(
-    new THREE.CylinderGeometry(4.4, 4.5, 0.11, 48),
-    new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.65 })
-  );
-  courtOuter.position.set(0, 0.055, 2.2);
-  courtOuter.receiveShadow = true;
-  scene.add(courtOuter);
-  walkableGroundMeshes.push(courtOuter);
-
-  const courtPool = new THREE.Mesh(
-    new THREE.CylinderGeometry(1.65, 1.78, 0.3, 32),
-    new THREE.MeshStandardMaterial({ color: 0x38bdf8, roughness: 0.25, metalness: 0.15 })
-  );
-  courtPool.position.set(0, 0.19, 2.2);
-  scene.add(courtPool);
-
-  // Trees
-  function addTree(x, z, scale = 1) {
-    const g = new THREE.Group();
-    const trunk = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.14 * scale, 0.2 * scale, 1.25 * scale, 8),
-      new THREE.MeshStandardMaterial({ color: 0x8d6e63, roughness: 0.9 })
-    );
-    trunk.position.y = 0.62 * scale;
-    trunk.castShadow = true;
-    const canopy = new THREE.Mesh(
-      new THREE.DodecahedronGeometry(0.92 * scale, 1),
-      new THREE.MeshStandardMaterial({ color: 0x4ca678, roughness: 0.78 })
-    );
-    canopy.position.y = 1.72 * scale;
-    canopy.castShadow = true;
-    g.add(trunk, canopy);
-    g.position.set(x, 0.08, z);
-    scene.add(g);
-  }
-  addTree(-4.4, 5.4, 0.9);
-  addTree(4.2, 5.5, 0.84);
-  addTree(-4.6, -0.4, 0.85);
-  addTree(4.4, -0.6, 0.82);
-  addTree(-16.2, 11.4, 1.0);
-  addTree(16.6, 12.6, 1.0);
-  addTree(16.8, 3.0, 0.88);
-  addTree(-17.2, 1.2, 0.95);
-
-  // Parking Area
-  const parkingPad = new THREE.Mesh(
-    new THREE.BoxGeometry(11.8, 0.07, 7.6),
-    new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.9 })
-  );
-  parkingPad.position.set(-11.4, 0.04, 12.2);
-  parkingPad.receiveShadow = true;
-  scene.add(parkingPad);
-  walkableGroundMeshes.push(parkingPad);
-
-  for (let i = 0; i < 5; i++) {
-    const px = -15.6 + i * 2.1;
-    const isAccBay = i === 4;
-    const bay = new THREE.Mesh(
-      new THREE.PlaneGeometry(1.65, 3.7),
-      new THREE.MeshBasicMaterial({ color: isAccBay ? 0x10b981 : 0xe2e8f0, opacity: isAccBay ? 0.85 : 0.45, transparent: true })
-    );
-    bay.rotation.x = -Math.PI / 2;
-    bay.position.set(px, 0.09, 13.4);
-    scene.add(bay);
-  }
-
-  const parkLabel = createLabelSprite('Parking', '#059669');
-  parkLabel.position.set(-11.4, 1.9, 12.2);
-  parkLabel.scale.set(2.9, 0.65, 1);
-  scene.add(parkLabel);
-
-  // Clean Main Gate Arch
-  const pillarMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.5 });
-  const pLeft = new THREE.Mesh(new THREE.BoxGeometry(0.85, 4.0, 0.85), pillarMat);
-  pLeft.position.set(-3.4, 2.0, 16.0); pLeft.castShadow = true;
-  const pRight = pLeft.clone();
-  pRight.position.set(3.4, 2.0, 16.0);
-  const crossBeam = new THREE.Mesh(
-    new THREE.BoxGeometry(8.2, 0.78, 1.0),
-    new THREE.MeshStandardMaterial({ color: 0x0d9488, roughness: 0.42 })
-  );
-  crossBeam.position.set(0, 4.05, 16.0); crossBeam.castShadow = true;
-  scene.add(pLeft, pRight, crossBeam);
-
-  const gateLbl = createLabelSprite('Main Gate', '#0D9488');
-  gateLbl.position.set(0, 5.3, 16.0);
-  gateLbl.scale.set(3.3, 0.72, 1);
-  scene.add(gateLbl);
-
-  // ==================== CLEAN REALISTIC GROUND + 6 FLOORS ====================
-  function makeCleanWing({ x, z, w, d, rotY = 0, roomCount, deptPattern, floorObj }) {
-    const g = new THREE.Group();
-    g.position.set(x, 0, z);
-    g.rotation.y = rotY;
-
-    // Crisp ivory concrete slab (NO neon rainbow stripes!)
-    const slabMat = new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.65 });
-    const slab = new THREE.Mesh(new THREE.BoxGeometry(w + 0.34, 0.2, d + 0.34), slabMat);
-    slab.position.y = 0.1;
-    slab.receiveShadow = true;
-    slab.castShadow = true;
-    g.add(slab);
-
-    // Subtle thin trim strip on selected floor ONLY when inspecting
-    const trimMat = new THREE.MeshBasicMaterial({ color: floorObj.hexInt, visible: false });
-    const trim = new THREE.Mesh(new THREE.BoxGeometry(w + 0.44, 0.16, d + 0.44), trimMat);
-    trim.position.y = 0.11;
-    g.add(trim);
-
-    // Interior subdivided rooms
-    const { roomGroup, meshes } = buildDetailedRooms({ w, d, count: roomCount, deptPattern, floorObj });
-    g.add(roomGroup);
-    meshes.forEach((m) => clickableBuildings.push(m));
-
-    return { group: g, trimMat };
-  }
-
-  // Exact department mix per floor from the VPPCOE&VA Blueprints
-  const FLOOR_RECIPES = [
-    { aS: ['admin', 'admin', 'eng'], aN: ['admin', 'admin'], bM: ['eng', 'eng', 'admin'], bW: ['eng', 'eng', 'admin'] }, // G: 005 Lab, 006-A Lang Lab, 006-B Canteen next to Lift!
-    { aS: ['admin', 'admin', 'eng'], aN: ['eng', 'admin'], bM: ['eng', 'eng', 'admin'], bW: ['eng', 'eng', 'eng'] },     // 1
-    { aS: ['admin', 'admin', 'eng'], aN: ['eng', 'eng'], bM: ['eng', 'eng', 'admin'], bW: ['eng', 'eng', 'admin'] },     // 2
-    { aS: ['admin', 'eng', 'eng'], aN: ['arts', 'admin'], bM: ['eng', 'eng', 'admin'], bW: ['eng', 'eng', 'eng'] },      // 3
-    { aS: ['arts', 'arts', 'arts'], aN: ['arts', 'arts'], bM: ['arts', 'eng', 'admin'], bW: ['eng', 'eng', 'arts'] },    // 4
-    { aS: ['arts', 'arts', 'arts'], aN: ['arts', 'admin'], bM: ['arts', 'arts', 'arts'], bW: ['arts', 'arts', 'arts'] }, // 5
-    { aS: ['eng', 'eng', 'eng'], aN: ['admin', 'eng'], bM: ['admin', 'eng', 'eng'], bW: ['arts', 'eng', 'admin'] },      // 6
-  ];
-
-  const trimMatsByFloor = {};
-  FLOORS.forEach((fl) => {
-    const flGroup = new THREE.Group();
-    flGroup.position.y = fl.index * FLOOR_HEIGHT;
-    const rec = FLOOR_RECIPES[fl.index];
-    trimMatsByFloor[fl.id] = [];
-
-    [
-      makeCleanWing({ x: 10.6, z: 7.4, w: 5.4, d: 8.8, roomCount: 3, deptPattern: rec.aS, floorObj: fl }),
-      makeCleanWing({ x: 10.6, z: -0.6, w: 5.4, d: 6.4, roomCount: 2, deptPattern: rec.aN, floorObj: fl }),
-      makeCleanWing({ x: -3.8, z: -5.8, w: 12.6, d: 5.2, rotY: 0.38, roomCount: 3, deptPattern: rec.bM, floorObj: fl }),
-      makeCleanWing({ x: -12.6, z: -1.0, w: 5.0, d: 10.6, rotY: -0.1, roomCount: 3, deptPattern: rec.bW, floorObj: fl }),
-    ].forEach((w) => {
-      flGroup.add(w.group);
-      trimMatsByFloor[fl.id].push(w.trimMat);
-    });
-
-    scene.add(flGroup);
-    floorLayers.push({ index: fl.index, id: fl.id, group: flGroup, targetY: fl.index * FLOOR_HEIGHT });
-  });
-
-  // Clean Solid Roof Cap sitting flush on top of Floor 6 (NO floating slab!)
-  const roofGroup = new THREE.Group();
-  const topY = FLOORS.length * FLOOR_HEIGHT;
-  roofGroup.position.y = topY;
-  const roofSlabMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.72 });
-  function addRoofPiece(x, z, w, d, rotY = 0) {
-    const piece = new THREE.Mesh(new THREE.BoxGeometry(w + 0.5, 0.34, d + 0.5), roofSlabMat);
-    piece.position.set(x, 0.17, z);
-    piece.rotation.y = rotY;
-    piece.castShadow = true;
-    piece.receiveShadow = true;
-    roofGroup.add(piece);
-  }
-  addRoofPiece(10.6, 7.4, 5.4, 8.8);
-  addRoofPiece(10.6, -0.6, 5.4, 6.4);
-  addRoofPiece(-3.8, -5.8, 12.6, 5.2, 0.38);
-  addRoofPiece(-12.6, -1.0, 5.0, 10.6, -0.1);
-  scene.add(roofGroup);
-  roofObjects.push(roofGroup);
-
-  // ==================== SOLID ARCHITECTURAL LIFT & STAIR CORES (NO HOLOGRAMS!) ====================
-  const totalH = topY + 0.5;
-  // Clean architectural slate-framed Lift Tower with real steel corners
-  const liftFrameGroup = new THREE.Group();
-  liftFrameGroup.position.set(2.8, 0, -4.4);
-  const frameMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.4, metalness: 0.45 });
-  [[-1.65, -1.65], [1.65, -1.65], [-1.65, 1.65], [1.65, 1.65]].forEach(([cx, cz]) => {
-    const col = new THREE.Mesh(new THREE.BoxGeometry(0.24, totalH, 0.24), frameMat);
-    col.position.set(cx, totalH / 2, cz);
-    col.castShadow = true;
-    liftFrameGroup.add(col);
-  });
-  const liftCap = new THREE.Mesh(new THREE.BoxGeometry(3.6, 0.4, 3.6), frameMat);
-  liftCap.position.y = totalH + 0.2;
-  liftFrameGroup.add(liftCap);
-  const liftGlass = new THREE.Mesh(
-    new THREE.BoxGeometry(3.2, totalH, 3.2),
-    new THREE.MeshStandardMaterial({ color: 0xbfdbfe, transparent: true, opacity: 0.22, roughness: 0.15, metalness: 0.3 })
-  );
-  liftGlass.position.y = totalH / 2;
-  liftGlass.userData = { type: 'department', deptKey: 'access' };
-  liftFrameGroup.add(liftGlass);
-  clickableBuildings.push(liftGlass);
-  scene.add(liftFrameGroup);
-
-  // Clean moving elevator cab inside
-  const liftCabin = new THREE.Mesh(
-    new THREE.BoxGeometry(2.3, 1.4, 2.3),
-    new THREE.MeshStandardMaterial({ color: 0x10b981, roughness: 0.35 })
-  );
-  liftCabin.position.set(2.8, 1.8, -4.4);
-  scene.add(liftCabin);
-
-  // Solid architectural Stair Cores (calm warm concrete stone — NOT glowing orange!)
-  const stairStoneMat = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.72 });
-  [{ x: 9.4, z: -2.0 }, { x: -11.4, z: -7.2 }, { x: -8.6, z: 2.2 }].forEach((sp) => {
-    const tower = new THREE.Mesh(new THREE.BoxGeometry(2.2, totalH, 2.2), stairStoneMat);
-    tower.position.set(sp.x, totalH / 2, sp.z);
-    tower.castShadow = true;
-    tower.receiveShadow = true;
-    tower.userData = { type: 'department', deptKey: 'emerg' };
-    scene.add(tower);
-    clickableBuildings.push(tower);
-  });
-
-  // Clean Wheelchair Ramps (subtle green concrete slope + metal handrails)
-  function addRamp(x, z, len, width, rotY) {
-    const g = new THREE.Group();
-    const slab = new THREE.Mesh(
-      new THREE.BoxGeometry(width, 0.2, len),
-      new THREE.MeshStandardMaterial({ color: 0x10b981, roughness: 0.6 })
-    );
-    slab.rotation.x = 0.12; slab.position.y = 0.26; slab.receiveShadow = true;
-    const railMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.6, roughness: 0.3 });
-    const railL = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.08, len), railMat);
-    railL.position.set(-width / 2 + 0.1, 0.74, 0); railL.rotation.x = 0.12;
-    const railR = railL.clone(); railR.position.x = width / 2 - 0.1;
-    g.add(slab, railL, railR);
-    g.position.set(x, 0, z); g.rotation.y = rotY;
-    scene.add(g);
-  }
-  addRamp(6.3, 8.6, 4.8, 1.6, 0.55);
-  addRamp(-6.0, 3.4, 4.6, 1.6, -0.58);
-
-  // Clean Well-Spaced Floating Labels
+  // Wing floating overview markers (subtle & crisp)
   const overviewLabels = new THREE.Group();
-  const lblEng = createLabelSprite('Engineering', '#2563EB');
-  lblEng.position.set(-9.5, topY + 2.2, -3.5);
-  const lblArts = createLabelSprite('Visual Arts', '#F97316');
-  lblArts.position.set(10.6, topY + 2.2, -0.2);
-  const lblAdmin = createLabelSprite('Admin & Food', '#0D9488');
-  lblAdmin.position.set(10.6, topY + 1.8, 9.0);
-  const lblLift = createLabelSprite('Lift', '#059669');
-  lblLift.position.set(2.8, topY + 2.2, -4.4);
-  lblLift.scale.set(2.4, 0.65, 1);
-  overviewLabels.add(lblEng, lblArts, lblAdmin, lblLift);
+  const topY = FLOORS.length * FLOOR_HEIGHT;
+  const lblB = createWingLabelSprite('B WING (Engg / Studios)', '#2563EB');
+  lblB.position.set(-12.5, topY + 2.0, -7.8);
+  lblB.scale.set(5.4, 0.92, 1);
+  const lblA = createWingLabelSprite('A WING (Admin / Arts)', '#0D9488');
+  lblA.position.set(10.8, topY + 2.0, 9.2);
+  lblA.scale.set(5.2, 0.92, 1);
+  const lblK = createWingLabelSprite('Lifts 1–2', '#059669');
+  lblK.position.set(5.0, topY + 1.8, -2.8);
+  lblK.scale.set(3.2, 0.78, 1);
+  overviewLabels.add(lblB, lblA, lblK);
   scene.add(overviewLabels);
 
-  // Clean Physical QR Sign Posts (NO pulsing hologram circles!)
-  QR_POLES.forEach((qp) => {
-    const dept = DEPARTMENTS[qp.dept] || DEPARTMENTS.admin;
-    const g = new THREE.Group();
-    g.position.set(qp.x, 0.08, qp.z);
-    const pole = new THREE.Mesh(
-      new THREE.BoxGeometry(0.42, 2.0, 0.2),
-      new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.4, metalness: 0.5 })
-    );
-    pole.position.y = 1.0; pole.castShadow = true;
-    const cap = new THREE.Mesh(
-      new THREE.BoxGeometry(0.46, 0.3, 0.24),
-      new THREE.MeshStandardMaterial({ color: dept.hexInt, roughness: 0.35 })
-    );
-    cap.position.y = 1.92;
-    const qrTile = new THREE.Mesh(
-      new THREE.PlaneGeometry(0.3, 0.3),
-      new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide })
-    );
-    qrTile.position.set(0, 1.32, 0.11);
-    g.add(pole, cap, qrTile);
-    pole.userData = { type: 'qr', qrPole: qp };
-    clickableBuildings.push(pole);
-    scene.add(g);
+  // ==================== BUILD ALL 7 FLOORS (G–6) DIRECTLY FROM BLUEPRINT ====================
+  const corridorMat = new THREE.MeshStandardMaterial({ color: CAT_COLORS.corridor, roughness: 0.78 });
+  const slabMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.7 });
+  const wallEdgeMat = new THREE.LineBasicMaterial({ color: 0x334155, transparent: true, opacity: 0.45 });
+
+  function buildWingOnFloor(wingKey, rooms, floorObj, floorId) {
+    const f = WING_FRAMES[wingKey];
+    const wg = new THREE.Group();
+    wg.position.set(f.x, 0, f.z);
+    wg.rotation.y = f.rotY;
+
+    // Continuous blueprint corridor slab
+    if (f.corridor) {
+      const cSlab = new THREE.Mesh(
+        new THREE.BoxGeometry(f.corridor.w, 0.24, f.corridor.d),
+        corridorMat
+      );
+      cSlab.position.set(f.corridor.x, 0.12, f.corridor.z);
+      cSlab.receiveShadow = true;
+      wg.add(cSlab);
+    }
+
+    // Subdivided exact rooms from blueprintLayout.js
+    rooms.forEach((r) => {
+      const baseColor = CAT_COLORS[r.cat] || CAT_COLORS.eng;
+      const roomH = FLOOR_HEIGHT - 0.32;
+
+      // Room structural walls/volume
+      const wallMat = new THREE.MeshStandardMaterial({
+        color: baseColor,
+        roughness: 0.56,
+        metalness: 0.04,
+      });
+      const topMat = new THREE.MeshStandardMaterial({
+        map: createRoomLabelTexture(r.no, r.label, r.cat),
+        roughness: 0.75,
+      });
+
+      // Multi-material box: printed exact Room No. + Name right on the top face!
+      const mats = [wallMat, wallMat, topMat, slabMat, wallMat, wallMat];
+      const box = new THREE.Mesh(new THREE.BoxGeometry(r.w, roomH, r.d), mats);
+      box.position.set(r.u, roomH / 2 + 0.14, r.v);
+      box.castShadow = true;
+      box.receiveShadow = true;
+      box.userData = {
+        type: 'room',
+        roomNo: r.no,
+        roomLabel: r.label,
+        cat: r.cat,
+        floorId,
+        floorName: floorObj.name,
+        wing: wingKey === 'A' ? 'A-Wing' : wingKey === 'K' ? 'Central Lift Core' : 'B-Wing',
+      };
+      wg.add(box);
+      clickableRooms.push(box);
+
+      // Crisp architectural outline edges (just like a CAD drawing!)
+      const edges = new THREE.LineSegments(new THREE.EdgesGeometry(box.geometry), wallEdgeMat);
+      edges.position.copy(box.position);
+      wg.add(edges);
+    });
+
+    return wg;
+  }
+
+  FLOORS.forEach((fl) => {
+    const bp = FLOOR_ROOMS[fl.id];
+    const fg = new THREE.Group();
+    fg.position.y = fl.index * FLOOR_HEIGHT;
+
+    fg.add(buildWingOnFloor('W', bp.wingW || [], fl, fl.id));
+    fg.add(buildWingOnFloor('S', bp.wingS || [], fl, fl.id));
+    fg.add(buildWingOnFloor('M', bp.wingM || [], fl, fl.id));
+    fg.add(buildWingOnFloor('K', bp.wingK || [], fl, fl.id));
+    fg.add(buildWingOnFloor('A', bp.wingA || [], fl, fl.id));
+
+    // Real blueprint Ground Floor Ramp (near Room 004 Tutorial Room, Page 7!)
+    if (bp.ramp) {
+      const rg = new THREE.Group();
+      const rampSlab = new THREE.Mesh(
+        new THREE.BoxGeometry(bp.ramp.w, 0.22, bp.ramp.len),
+        new THREE.MeshStandardMaterial({ color: CAT_COLORS.access, roughness: 0.55 })
+      );
+      rampSlab.rotation.x = 0.14;
+      rampSlab.position.y = 0.28;
+      rampSlab.castShadow = true;
+      rampSlab.receiveShadow = true;
+      rg.add(rampSlab);
+      const railMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.4, metalness: 0.4 });
+      [-bp.ramp.w / 2 + 0.08, bp.ramp.w / 2 - 0.08].forEach((rx) => {
+        const rail = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.08, bp.ramp.len), railMat);
+        rail.position.set(rx, 0.72, 0);
+        rail.rotation.x = 0.14;
+        rg.add(rail);
+      });
+      rg.position.set(bp.ramp.x, 0, bp.ramp.z);
+      rg.rotation.y = bp.ramp.rotY;
+      fg.add(rg);
+
+      const rampLbl = createGroundTextMesh('RAMP', 2.4, 0.9, '#065F46');
+      rampLbl.position.set(bp.ramp.x, 0.05, bp.ramp.z + 2.3);
+      fg.add(rampLbl);
+    }
+
+    // Real blueprint utility extras (Generator, Pump Room on Ground; Proposed Stair on Floor 6)
+    if (bp.extras) {
+      bp.extras.forEach((ex) => {
+        const box = new THREE.Mesh(
+          new THREE.BoxGeometry(ex.w, ex.h, ex.d),
+          new THREE.MeshStandardMaterial({ color: CAT_COLORS.util, roughness: 0.7 })
+        );
+        box.position.set(ex.x, ex.h / 2, ex.z);
+        box.castShadow = true;
+        box.receiveShadow = true;
+        box.userData = { type: 'room', roomNo: ex.no, roomLabel: ex.label, cat: 'util', floorId: fl.id, floorName: fl.name, wing: 'Exterior (Blueprint)' };
+        fg.add(box);
+        clickableRooms.push(box);
+
+        const exLbl = createGroundTextMesh(ex.label.toUpperCase(), ex.w + 1.8, 1.0, '#475569');
+        exLbl.position.set(ex.x, 0.05, ex.z + ex.d * 0.65 + 0.5);
+        fg.add(exLbl);
+      });
+    }
+
+    // Ground Floor A-Wing Entrance colonnade indicator (exact blueprint corridor entry!)
+    if (fl.id === 'G') {
+      const colMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.5 });
+      for (let i = -3; i <= 3; i++) {
+        const col = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, FLOOR_HEIGHT - 0.25, 10), colMat);
+        col.position.set(-14.2, (FLOOR_HEIGHT - 0.25) / 2, -8.6 + i * 2.1);
+        fg.add(col);
+      }
+    }
+
+    scene.add(fg);
+    floorLayers.push({ index: fl.index, id: fl.id, group: fg, targetY: fl.index * FLOOR_HEIGHT });
   });
 
-  // Ground click-to-walk marker (brief subtle circle only when you click)
+  // Subtle animated elevator cab moving strictly INSIDE the real Lift shaft (Lifts 1–2 inside Knuckle!)
+  const liftCab = new THREE.Mesh(
+    new THREE.BoxGeometry(2.1, 1.2, 2.1),
+    new THREE.MeshStandardMaterial({ color: 0x059669, roughness: 0.35 })
+  );
+  liftCab.position.set(WING_FRAMES.K.x - 1.8, 1.2, WING_FRAMES.K.z + 0.4);
+  scene.add(liftCab);
+
+  // Brief click-to-walk ground marker
   const walkTargetRingMat = new THREE.MeshBasicMaterial({ color: 0x2563eb, transparent: true, opacity: 0, side: THREE.DoubleSide });
-  const walkTargetRing = new THREE.Mesh(new THREE.RingGeometry(0.45, 0.72, 28), walkTargetRingMat);
-  walkTargetRing.rotation.x = -Math.PI / 2; walkTargetRing.position.y = 0.14;
+  const walkTargetRing = new THREE.Mesh(new THREE.RingGeometry(0.4, 0.65, 28), walkTargetRingMat);
+  walkTargetRing.rotation.x = -Math.PI / 2;
+  walkTargetRing.position.y = 0.08;
   scene.add(walkTargetRing);
   let walkTargetRingTimer = 0;
 
-  // ==================== ROOM PINS WHEN A FLOOR IS SELECTED ====================
-  function rebuildActiveFloorPins(floorId) {
-    while (activeRoomPinGroup.children.length) activeRoomPinGroup.remove(activeRoomPinGroup.children[0]);
-    overviewLabels.visible = floorId === 'ALL';
-    if (floorId === 'ALL') return;
-    const fl = FLOORS.find((f) => f.id === floorId);
-    const pins = FLOOR_ROOM_PINS[floorId] || [];
-    const baseY = fl.index * (FLOOR_HEIGHT + explodeAmount * 1.45);
-    pins.forEach((p) => {
-      const spr = createLabelSprite(p.label, p.color, true);
-      spr.position.set(p.x, baseY + FLOOR_HEIGHT + 1.1, p.z);
-      activeRoomPinGroup.add(spr);
-    });
-  }
-
-  // ==================== SLEEK FLAT MAP-STYLE ROUTE RIBBON (NO FLOATING PIPE!) ====================
+  // ==================== FLAT CORRIDOR ROUTE LINE ====================
   const routeGroup = new THREE.Group();
   scene.add(routeGroup);
   let routeCurve = null;
   let routeDots = [];
-  let destPinGroup = null;
 
   function buildActiveRoute() {
     while (routeGroup.children.length) {
@@ -632,57 +452,28 @@ export function initCampus3D({ onOpenHandshake }) {
     }
     routeDots = [];
 
-    const ptsRaw = routeMode === 'accessible' ? activeDest.accessiblePath : activeDest.standardPath;
-    // Keep ground path flat ON the pavement (y = 0.14)! Only rise cleanly inside buildings if upstairs
-    const groundPts = ptsRaw
-      .filter(([, y]) => y <= 1.2)
-      .map(([x, , z]) => new THREE.Vector3(x, 0.14, z));
-
-    const finalRaw = ptsRaw[ptsRaw.length - 1];
-    const endTarget = new THREE.Vector3(
-      finalRaw[0],
-      finalRaw[1] <= 1.2 ? 0.14 : activeDest.target.floorIndex * (FLOOR_HEIGHT + explodeAmount * 1.45) + 1.4,
-      finalRaw[2]
-    );
-
+    const pts2d = BP_PATHS[activeDest.id] || BP_PATHS['computer-lab'];
+    const pts = pts2d.map(([x, z]) => new THREE.Vector3(x, 0.16, z));
     const routeColor = routeMode === 'accessible' ? 0x059669 : 0x2563eb;
 
-    if (groundPts.length >= 2) {
-      const groundCurve = new THREE.CatmullRomCurve3(groundPts, false, 'catmullrom', 0.15);
-      // Thin flat ribbon right on the ground — looks like Google Maps, NOT a floating pipe!
-      const ribbonGeo = new THREE.TubeGeometry(groundCurve, 64, 0.24, 6, false);
-      ribbonGeo.scale(1, 0.16, 1); // flatten vertically into a crisp strip!
-      const ribbon = new THREE.Mesh(ribbonGeo, new THREE.MeshBasicMaterial({ color: routeColor }));
-      ribbon.position.y = 0.12;
+    if (pts.length >= 2) {
+      const curve = new THREE.CatmullRomCurve3(pts, false, 'catmullrom', 0.1);
+      const geo = new THREE.TubeGeometry(curve, 56, 0.22, 6, false);
+      geo.scale(1, 0.15, 1);
+      const ribbon = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: routeColor }));
+      ribbon.position.y = 0.14;
       routeGroup.add(ribbon);
 
-      // Subtle white animated directional dots sliding flat along the ground strip
       const dotGeo = new THREE.SphereGeometry(0.14, 10, 10);
       dotGeo.scale(1, 0.35, 1);
       const dotMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
       for (let i = 0; i < 6; i++) {
         const d = new THREE.Mesh(dotGeo, dotMat);
         routeGroup.add(d);
-        routeDots.push({ mesh: d, offset: i / 6, curve: groundCurve });
+        routeDots.push({ mesh: d, offset: i / 6, curve });
       }
-      routeCurve = groundCurve;
+      routeCurve = curve;
     }
-
-    // Clean minimalist Destination Pin
-    destPinGroup = new THREE.Group();
-    destPinGroup.position.copy(endTarget);
-    const pinStick = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.08, 0.08, 1.5, 8),
-      new THREE.MeshBasicMaterial({ color: routeColor })
-    );
-    pinStick.position.y = 0.75;
-    const pinHead = new THREE.Mesh(
-      new THREE.SphereGeometry(0.45, 16, 16),
-      new THREE.MeshStandardMaterial({ color: routeColor, roughness: 0.3 })
-    );
-    pinHead.position.y = 1.65;
-    destPinGroup.add(pinStick, pinHead);
-    routeGroup.add(destPinGroup);
 
     const dist = routeMode === 'accessible' ? activeDest.accessDist : activeDest.standardDist;
     const eta = routeMode === 'accessible' ? activeDest.accessTime : activeDest.standardTime;
@@ -696,49 +487,41 @@ export function initCampus3D({ onOpenHandshake }) {
         <span>${activeDest.name}</span>
         <span class="badge-mono" style="background:${flColor};color:#fff;">${floorText}</span>
       </div>
-      <div class="rm-meta">
-        <span>${eta}</span><span>·</span><span>${dist}</span><span>·</span><span>${activeDest.room}</span>
-      </div>
-      <div class="rm-note">${routeMode === 'accessible' ? 'Uses ramp and lift (no stairs).' : 'Walk path from Main Gate.'}</div>
+      <div class="rm-meta"><span>${eta}</span><span>·</span><span>${dist}</span><span>·</span><span>${activeDest.room}</span></div>
+      <div class="rm-note">${routeMode === 'accessible' ? 'Via Ramp (004) & Lifts 1–2.' : 'Along blueprint corridor.'}</div>
     `;
   }
 
-  // ==================== CLEAN MINI PERSON (NO HOLOGRAM RING!) ====================
+  // ==================== MINI PERSON AVATAR ====================
   const avatarGroup = new THREE.Group();
   const avBody = new THREE.Mesh(
-    new THREE.CapsuleGeometry(0.32, 0.62, 8, 14),
+    new THREE.CapsuleGeometry(0.28, 0.56, 8, 12),
     new THREE.MeshStandardMaterial({ color: 0x1d4ed8, roughness: 0.38 })
   );
-  avBody.position.y = 0.68; avBody.castShadow = true;
+  avBody.position.y = 0.6;
   const avHead = new THREE.Mesh(
-    new THREE.SphereGeometry(0.26, 14, 14),
+    new THREE.SphereGeometry(0.22, 12, 12),
     new THREE.MeshStandardMaterial({ color: 0xfde68a, roughness: 0.5 })
   );
-  avHead.position.y = 1.32; avHead.castShadow = true;
+  avHead.position.y = 1.18;
   avatarGroup.add(avBody, avHead);
-  avatarGroup.position.set(0, 0.1, 14.5);
+  avatarGroup.position.set(7.95, 0.05, 16.0);
   scene.add(avatarGroup);
 
+  // ==================== KEYBOARD + EXPORT .GLB ====================
   const keys = {};
   window.addEventListener('keydown', (e) => {
     if (document.activeElement && ['INPUT', 'SELECT'].includes(document.activeElement.tagName)) return;
-    const key = e.key.toLowerCase();
-    keys[key] = true;
-    if (key === 'e' && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) {
-      exportSceneToGLB();
-    }
+    const k = e.key.toLowerCase();
+    keys[k] = true;
+    if (k === 'e' && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) exportSceneToGLB();
   });
   window.addEventListener('keyup', (e) => { keys[e.key.toLowerCase()] = false; });
 
-  // ==================== EXPORT 3D SCENE AS .GLB (FOR WINDOWS 3D VIEWER / BLENDER) ====================
-  const exportGlbBtn = document.getElementById('exportGlbBtn');
   let isExporting = false;
-
   function exportSceneToGLB() {
     if (isExporting) return;
     isExporting = true;
-
-    // Temporarily hide 2D label sprites, grid helper, and transient click ring for a clean .glb
     const hidden = [];
     scene.traverse((obj) => {
       if ((obj.isSprite || obj.type === 'GridHelper' || obj === walkTargetRing) && obj.visible) {
@@ -746,12 +529,7 @@ export function initCampus3D({ onOpenHandshake }) {
         hidden.push(obj);
       }
     });
-
-    const restore = () => {
-      hidden.forEach((obj) => { obj.visible = true; });
-      isExporting = false;
-    };
-
+    const restore = () => { hidden.forEach((o) => { o.visible = true; }); isExporting = false; };
     const exporter = new GLTFExporter();
     showToast('Exporting vppcoe_campus.glb…');
     exporter.parse(
@@ -760,16 +538,16 @@ export function initCampus3D({ onOpenHandshake }) {
         try {
           const blob = new Blob([result], { type: 'model/gltf-binary' });
           const url = URL.createObjectURL(blob);
-          const link = document.createElement('a');
-          link.href = url;
-          link.download = 'vppcoe_campus.glb';
-          document.body.appendChild(link);
-          link.click();
-          document.body.removeChild(link);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = 'vppcoe_campus.glb';
+          document.body.appendChild(a);
+          a.click();
+          document.body.removeChild(a);
           setTimeout(() => URL.revokeObjectURL(url), 1000);
           showToast('✓ Downloaded vppcoe_campus.glb!');
         } catch (err) {
-          console.error('GLB download failed:', err);
+          console.error('Export failed:', err);
           showToast('Export failed — check console.');
         } finally {
           restore();
@@ -783,32 +561,17 @@ export function initCampus3D({ onOpenHandshake }) {
       { binary: true, onlyVisible: true }
     );
   }
+  if (exportGlbBtn) exportGlbBtn.addEventListener('click', exportSceneToGLB);
 
-  if (exportGlbBtn) {
-    exportGlbBtn.addEventListener('click', exportSceneToGLB);
-  }
-
-  // ==================== CLEAN DOLLHOUSE FLOOR CUTAWAY ====================
+  // ==================== EXACT FLOOR CUTAWAY ====================
   function updateFloorVisuals() {
     const activeFlObj = activeFloor === 'ALL' ? null : FLOORS.find((f) => f.id === activeFloor);
-    const gap = FLOOR_HEIGHT + explodeAmount * 1.45;
-
-    // Show roof only when looking at ALL floors stacked together
-    roofObjects.forEach((r) => { r.visible = !activeFlObj && explodeAmount < 0.08; });
-
+    const gap = FLOOR_HEIGHT + explodeAmount * 1.55;
     floorLayers.forEach((fl) => {
       fl.targetY = fl.index * gap;
-      // Clean dollhouse slice: simply hide floors ABOVE the chosen floor!
       fl.group.visible = !activeFlObj || fl.index <= activeFlObj.index;
-
-      // Subtle floor trim highlight only on the chosen floor
-      const isSelected = activeFlObj && fl.id === activeFloor;
-      (trimMatsByFloor[fl.id] || []).forEach((tm) => {
-        tm.visible = Boolean(isSelected);
-      });
     });
-
-    rebuildActiveFloorPins(activeFloor);
+    overviewLabels.visible = !activeFlObj;
     buildActiveRoute();
   }
 
@@ -826,15 +589,14 @@ export function initCampus3D({ onOpenHandshake }) {
     if (floorId !== 'ALL') {
       const fo = FLOORS.find((f) => f.id === floorId);
       if (fo) {
-        openFloorCard(fo);
         if (focusCamera) {
-          const y = fo.index * (FLOOR_HEIGHT + explodeAmount * 1.45) + 0.5;
-          // High clear top-down dollhouse angle so EVERY room is crystal clear!
-          moveCamera(new THREE.Vector3(6, y + 32, 26), new THREE.Vector3(-1.5, y, 1.5));
+          const y = fo.index * (FLOOR_HEIGHT + explodeAmount * 1.55) + 0.5;
+          // Crisp straight-down architectural plan view so EVERY room number printed on the floor is readable!
+          moveCamera(new THREE.Vector3(-2.5, y + 48, 12.0), new THREE.Vector3(-2.5, y, 1.5));
         }
       }
     } else if (focusCamera) {
-      moveCamera(new THREE.Vector3(14, 38, 48), new THREE.Vector3(-1.5, 3.0, 2.5));
+      moveCamera(new THREE.Vector3(10, 44, 48), new THREE.Vector3(-2.5, 4.0, 1.5));
     }
   }
 
@@ -845,73 +607,58 @@ export function initCampus3D({ onOpenHandshake }) {
   }
 
   btnFloorTour.addEventListener('click', () => {
-    if (isFloorTourRunning) {
-      stopFloorTour();
-      setFloor('ALL', true);
-      return;
-    }
+    if (isFloorTourRunning) { stopFloorTour(); setFloor('ALL', true); return; }
     isFloorTourRunning = true;
     floorTourStep = 0;
     btnFloorTour.innerHTML = '<span>⏹ Stop Tour</span>';
     const order = ['G', '1', '2', '3', '4', '5', '6', 'ALL'];
     setFloor(order[0], true);
-    showToast(`Showing: ${FLOORS[0].name}`);
+    showToast(`Floor Plan: ${FLOORS[0].name}`);
     floorTourTimer = setInterval(() => {
       floorTourStep++;
       if (floorTourStep >= order.length) {
-        stopFloorTour(); setFloor('ALL', true); showToast('Done! Back to full campus.');
+        stopFloorTour(); setFloor('ALL', true); showToast('Tour finished!');
         return;
       }
       const id = order[floorTourStep];
       setFloor(id, true);
       const fo = FLOORS.find((f) => f.id === id);
-      if (fo) showToast(`Showing: ${fo.name}`);
-    }, 2800);
+      if (fo) showToast(`Floor Plan: ${fo.name}`);
+    }, 3000);
   });
 
-  // ==================== HUD & ONE-CLICK BUILDING VISIT ====================
+  // ==================== HUD CONTROLS ====================
   function populateDestinations(filter = '') {
     const q = filter.trim().toLowerCase();
-    const list = DESTINATIONS.filter(
-      (d) => !q || d.name.toLowerCase().includes(q) || d.room.toLowerCase().includes(q)
-    );
-    destSelect.innerHTML = list.map((d) =>
-      `<option value="${d.id}" ${d.id === activeDest.id ? 'selected' : ''}>${d.name} (${d.floor === 'G' ? 'G' : 'F' + d.floor})</option>`
-    ).join('');
+    const list = DESTINATIONS.filter((d) => !q || d.name.toLowerCase().includes(q) || d.room.toLowerCase().includes(q));
+    destSelect.innerHTML = list.map((d) => `<option value="${d.id}" ${d.id === activeDest.id ? 'selected' : ''}>${d.name} (${d.floor === 'G' ? 'G' : 'F' + d.floor})</option>`).join('');
   }
   populateDestinations();
 
   destSearch.addEventListener('input', (e) => populateDestinations(e.target.value));
   destSelect.addEventListener('change', (e) => {
     const found = DESTINATIONS.find((d) => d.id === e.target.value);
-    if (found) selectDestination(found, false);
+    if (found) selectDestination(found);
   });
 
-  function selectDestination(dest, shouldZoom = false) {
+  function selectDestination(dest) {
     stopFloorTour();
     activeDest = dest;
     destSelect.value = dest.id;
     isWalkingRoute = false; clickWalkTarget = null; walkProgress = 0;
     btnWalk.innerHTML = '<span>▶ Walk There</span>';
-    buildActiveRoute();
-    if (shouldZoom) {
-      moveCamera(
-        new THREE.Vector3(dest.target.x + 16, 22, dest.target.z + 24),
-        new THREE.Vector3(dest.target.x * 0.55, 2.0, dest.target.z * 0.55)
-      );
-    }
-    showToast(`Path to ${dest.name}`);
+    setFloor(dest.floor, true);
+    showToast(`Showing ${dest.name} (${dest.room})`);
   }
 
   btnStd.addEventListener('click', () => {
     routeMode = 'standard'; btnStd.classList.add('active'); btnAcc.classList.remove('active');
-    buildActiveRoute(); showToast('Normal walking path');
+    buildActiveRoute(); showToast('Normal corridor route');
   });
   btnAcc.addEventListener('click', () => {
     routeMode = 'accessible'; btnAcc.classList.add('active'); btnStd.classList.remove('active');
-    buildActiveRoute(); showToast('Ramp & lift path (no stairs)');
+    buildActiveRoute(); showToast('Via Ramp (004) & Lifts 1–2');
   });
-
   btnWalk.addEventListener('click', () => {
     if (!routeCurve) return;
     clickWalkTarget = null;
@@ -919,16 +666,10 @@ export function initCampus3D({ onOpenHandshake }) {
     if (isWalkingRoute && walkProgress >= 0.99) walkProgress = 0;
     btnWalk.innerHTML = isWalkingRoute ? '<span>⏸ Stop</span>' : '<span>▶ Walk There</span>';
   });
-
   btnScanQR.addEventListener('click', () => {
-    stopFloorTour();
     const qp = QR_POLES[qrCycleIdx % QR_POLES.length];
     qrCycleIdx++;
-    clickWalkTarget = null; isWalkingRoute = false;
-    avatarGroup.position.set(qp.x, 0.1, qp.z + 1.0);
-    moveCamera(new THREE.Vector3(qp.x + 8, 12, qp.z + 13), new THREE.Vector3(qp.x, 1.2, qp.z));
     showToast(`QR Sign: ${qp.title}`, () => onOpenHandshake && onOpenHandshake(qp.template), 'See on Phone →');
-    openQRCard(qp);
   });
 
   const pillDefs = [{ id: 'ALL', label: 'All', color: '#475569' }, ...FLOORS.map((f) => ({ id: f.id, label: f.id === 'G' ? 'G' : `${f.id}`, color: f.color }))];
@@ -947,10 +688,11 @@ export function initCampus3D({ onOpenHandshake }) {
   });
 
   const simpleLegend = [
-    { id: 'eng', name: 'Engineering', sub: 'Labs & Workshop', color: '#2563EB' },
-    { id: 'arts', name: 'Visual Arts', sub: 'Studios (Floors 4–5)', color: '#F97316' },
-    { id: 'admin', name: 'Admin & Food', sub: 'Office, Library & Canteen', color: '#0D9488' },
-    { id: 'access', name: 'Ramp & Lift', sub: 'No-stair path', color: '#10B981' },
+    { id: 'eng', name: 'Engineering / Labs', sub: 'Classrooms & Workshop', color: '#3B82F6' },
+    { id: 'arts', name: 'Visual Arts', sub: 'Applied & Fine Art Studios', color: '#F97316' },
+    { id: 'admin', name: 'Admin & Amenities', sub: 'Offices, Library & Canteen', color: '#0D9488' },
+    { id: 'access', name: 'Lift & Ramp', sub: 'Lifts 1–2, Ramp (004)', color: '#10B981' },
+    { id: 'util', name: 'Stairs & Utilities', sub: 'Stairs, Toilets, Gen, Pump', color: '#94A3B8' },
   ];
   deptLegend.innerHTML = simpleLegend.map((d) => `
     <div class="legend-item" data-dept="${d.id}">
@@ -958,36 +700,24 @@ export function initCampus3D({ onOpenHandshake }) {
       <div class="legend-text"><strong>${d.name}</strong><span>${d.sub}</span></div>
     </div>
   `).join('');
-  deptLegend.querySelectorAll('.legend-item').forEach((el) => {
-    el.addEventListener('click', () => {
-      openDepartmentCard(el.dataset.dept);
-      const p = CAM_PRESETS[el.dataset.dept];
-      if (p) moveCamera(new THREE.Vector3(...p.pos), new THREE.Vector3(...p.target));
-    });
-  });
 
-  // Direct One-Click Camera Visits for EVERY Building!
+  // Blueprint Camera Views
   const CAM_PRESETS = {
-    iso: { pos: [14, 38, 48], target: [-1.5, 3.0, 2.5] },
-    eng: { pos: [-26, 22, 16], target: [-7.5, 5.5, -3.5] },
-    arts: { pos: [28, 22, -10], target: [10.6, 7.5, 1.5] },
-    admin: { pos: [26, 17, 24], target: [9.5, 3.5, 7.0] },
-    gate: { pos: [2, 12, 32], target: [0, 2.5, 12] },
-    top: { pos: [-1.5, 62, 4.5], target: [-1.5, 0, 1.5] },
-    access: { pos: [14, 18, 12], target: [2.8, 5.0, -4.0] },
+    iso: { pos: [10, 44, 48], target: [-2.5, 4.0, 1.5] },
+    wingB: { pos: [-30, 26, 16], target: [-10.0, 5.5, -5.5] },
+    wingA: { pos: [34, 24, 18], target: [10.8, 5.5, 9.0] },
+    courtyard: { pos: [-4, 22, 22], target: [-2.0, 1.5, 0.5] },
+    top: { pos: [-2.5, 68, 2.0], target: [-2.5, 0, 1.5] },
   };
   camChips.forEach((btn) => {
     btn.addEventListener('click', () => {
       camChips.forEach((b) => b.classList.remove('active'));
       btn.classList.add('active');
-      const key = btn.dataset.cam;
-      const p = CAM_PRESETS[key];
+      const p = CAM_PRESETS[btn.dataset.cam];
       if (p) moveCamera(new THREE.Vector3(...p.pos), new THREE.Vector3(...p.target));
-      if (['eng', 'arts', 'admin'].includes(key)) openDepartmentCard(key);
     });
   });
 
-  // On-screen Rotate Left / Right & Zoom In / Out (perfect for laptop trackpads!)
   function rotateCameraBy(rad) {
     const offset = new THREE.Vector3().subVectors(camera.position, controls.target);
     offset.applyAxisAngle(new THREE.Vector3(0, 1, 0), rad);
@@ -1006,88 +736,27 @@ export function initCampus3D({ onOpenHandshake }) {
 
   function moveCamera(pos, target) { camGoalPos = pos; camGoalTarget = target; }
 
-  // ==================== INFO CARDS ====================
-  function openDepartmentCard(deptKey) {
-    const dept = DEPARTMENTS[deptKey];
-    if (!dept) return;
+  // ==================== ROOM INFO CARD ====================
+  function openRoomCard(ud) {
+    const catColors = { eng: '#2563EB', arts: '#F97316', admin: '#0D9488', access: '#10B981', util: '#64748B' };
+    const col = catColors[ud.cat] || '#2563EB';
     buildingCard.classList.remove('hidden');
     buildingCardContent.innerHTML = `
       <div class="bc-head">
-        <div class="bc-icon" style="background:${dept.colorSoft};border:1.5px solid ${dept.color};">
-          ${getDeptIconSVG(dept.icon, dept.color, 24)}
+        <div class="bc-icon" style="background:${col}18;border:1.5px solid ${col};color:${col};font-family:var(--font-mono);font-weight:800;font-size:13px;padding:0 6px;">
+          ${ud.roomNo}
         </div>
         <div>
-          <div class="bc-title" style="color:${dept.color};">${dept.short}</div>
-          <div class="bc-sub">Main rooms inside</div>
+          <div class="bc-title">${ud.roomLabel}</div>
+          <div class="bc-sub">${ud.floorName} · ${ud.wing}</div>
         </div>
       </div>
-      <div class="bc-rooms">
-        ${dept.keyRooms.slice(0, 6).map((r) => {
-          const flColor = (FLOORS.find((f) => f.id === r.floor[0]) || FLOORS[0]).color;
-          return `
-            <div class="bc-room-row">
-              <div class="bc-room-left">
-                <span class="bc-fl-chip" style="background:${flColor};">${r.floor === 'G' ? 'G' : 'F' + r.floor}</span>
-                <div class="bc-room-no">${r.label}</div>
-              </div>
-              <span class="bc-room-area">${r.no}</span>
-            </div>`;
-        }).join('')}
-      </div>
+      <div class="bc-desc">Directly from the approved VPPCOE&amp;VA blueprint (CE/2828/BPES/AL).</div>
     `;
   }
-
-  function openFloorCard(flObj) {
-    buildingCard.classList.remove('hidden');
-    buildingCardContent.innerHTML = `
-      <div class="bc-head">
-        <div class="bc-icon" style="background:${flObj.color}20;border:1.5px solid ${flObj.color};color:${flObj.color};font-family:var(--font-mono);font-weight:800;font-size:17px;">
-          ${flObj.id}
-        </div>
-        <div>
-          <div class="bc-title">${flObj.name}</div>
-          <div class="bc-sub">Rooms on this floor</div>
-        </div>
-      </div>
-      <div class="bc-rooms">
-        ${flObj.rooms.map((r) => {
-          const d = DEPARTMENTS[r.dept] || DEPARTMENTS.admin;
-          return `
-            <div class="bc-room-row">
-              <div class="bc-room-left">
-                <span class="bc-fl-chip" style="background:${d.color};">${r.no}</span>
-                <div class="bc-room-no">${r.name}</div>
-              </div>
-            </div>`;
-        }).join('')}
-      </div>
-    `;
-  }
-
-  function openQRCard(qp) {
-    const dept = DEPARTMENTS[qp.dept] || DEPARTMENTS.admin;
-    buildingCard.classList.remove('hidden');
-    buildingCardContent.innerHTML = `
-      <div class="bc-head">
-        <div class="bc-icon" style="background:${dept.colorSoft};border:1.5px solid ${dept.color};">
-          ${getDeptIconSVG('qr', dept.color, 24)}
-        </div>
-        <div>
-          <div class="bc-title">${qp.title}</div>
-          <div class="bc-sub">QR sign location</div>
-        </div>
-      </div>
-      <div class="bc-desc">${qp.desc}</div>
-      <button id="cardJumpHandshake" class="primary-btn" style="width:100%;">Open Sign &amp; Phone View →</button>
-    `;
-    document.getElementById('cardJumpHandshake').addEventListener('click', () => {
-      if (onOpenHandshake) onOpenHandshake(qp.template);
-    });
-  }
-
   closeBuildingCard.addEventListener('click', () => buildingCard.classList.add('hidden'));
 
-  // ==================== MOUSE CLICK-TO-WALK & BUILDING CLICK ====================
+  // ==================== MOUSE CLICK TO INSPECT ROOM / WALK ====================
   const raycaster = new THREE.Raycaster();
   const pointer = new THREE.Vector2();
   let downPos = { x: 0, y: 0 };
@@ -1095,29 +764,29 @@ export function initCampus3D({ onOpenHandshake }) {
   renderer.domElement.addEventListener('pointerdown', (e) => { downPos = { x: e.clientX, y: e.clientY }; });
   renderer.domElement.addEventListener('pointerup', (e) => {
     if (Math.hypot(e.clientX - downPos.x, e.clientY - downPos.y) > 6 || e.button !== 0) return;
-
     const rect = renderer.domElement.getBoundingClientRect();
     pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
     pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
     raycaster.setFromCamera(pointer, camera);
 
-    const bHits = raycaster.intersectObjects(clickableBuildings, false);
-    if (bHits.length) {
-      const ud = bHits[0].object.userData;
-      if (ud.type === 'department') openDepartmentCard(ud.deptKey);
-      else if (ud.type === 'qr') openQRCard(ud.qrPole);
+    const visibleRooms = clickableRooms.filter((m) => {
+      let cur = m;
+      while (cur) { if (!cur.visible) return false; cur = cur.parent; }
+      return true;
+    });
+    const hits = raycaster.intersectObjects(visibleRooms, false);
+    if (hits.length) {
+      openRoomCard(hits[0].object.userData);
       return;
     }
 
-    const gHits = raycaster.intersectObjects(walkableGroundMeshes, false);
+    const gHits = raycaster.intersectObjects(walkableGround, false);
     if (gHits.length) {
       const pt = gHits[0].point;
-      const cx = THREE.MathUtils.clamp(pt.x, -20, 20);
-      const cz = THREE.MathUtils.clamp(pt.z, -16, 18.5);
-      clickWalkTarget = new THREE.Vector3(cx, 0.1, cz);
+      clickWalkTarget = new THREE.Vector3(THREE.MathUtils.clamp(pt.x, -24, 20), 0.05, THREE.MathUtils.clamp(pt.z, -20, 22));
       isWalkingRoute = false;
       btnWalk.innerHTML = '<span>▶ Walk There</span>';
-      walkTargetRing.position.set(cx, 0.14, cz);
+      walkTargetRing.position.set(clickWalkTarget.x, 0.08, clickWalkTarget.z);
       walkTargetRingTimer = 1.1;
     }
   });
@@ -1131,45 +800,42 @@ export function initCampus3D({ onOpenHandshake }) {
     toastTimeout = setTimeout(() => simToast.classList.add('hidden'), actionCb ? 6000 : 2600);
   }
 
-  // ==================== MINI MAP ====================
+  // ==================== EXACT 2D BLUEPRINT MINI-MAP ====================
   function drawMinimap() {
     const w = minimapCanvas.width;
     const h = minimapCanvas.height;
     mmCtx.clearRect(0, 0, w, h);
-    mmCtx.fillStyle = isLightMode ? '#DCE6F2' : '#091120';
+    mmCtx.fillStyle = '#F1F5F9';
     mmCtx.fillRect(0, 0, w, h);
 
-    const mx = (wx) => w * 0.5 + wx * 4.0;
-    const mz = (wz) => h * 0.44 + wz * 3.6;
+    const mx = (wx) => w * 0.56 + wx * 3.1;
+    const mz = (wz) => h * 0.44 + wz * 3.0;
 
-    mmCtx.fillStyle = '#0D9488'; mmCtx.fillRect(mx(7.9), mz(3.0), 22, 31);
-    mmCtx.fillStyle = '#F97316'; mmCtx.fillRect(mx(7.9), mz(-3.8), 22, 23);
-    mmCtx.fillStyle = '#2563EB';
-    mmCtx.save(); mmCtx.translate(mx(-3.8), mz(-5.8)); mmCtx.rotate(-0.38); mmCtx.fillRect(-25, -9, 50, 18); mmCtx.restore();
-    mmCtx.fillRect(mx(-15.1), mz(-6.2), 20, 38);
-
-    mmCtx.strokeStyle = '#0D9488'; mmCtx.lineWidth = 1.4;
-    mmCtx.beginPath(); mmCtx.arc(mx(0), mz(2.2), 15, 0, Math.PI * 2); mmCtx.stroke();
-
-    const pts = routeMode === 'accessible' ? activeDest.accessiblePath : activeDest.standardPath;
-    mmCtx.strokeStyle = routeMode === 'accessible' ? '#059669' : '#2563EB';
-    mmCtx.lineWidth = 2.2;
-    mmCtx.beginPath();
-    pts.forEach(([px, , pz], idx) => (idx === 0 ? mmCtx.moveTo(mx(px), mz(pz)) : mmCtx.lineTo(mx(px), mz(pz))));
-    mmCtx.stroke();
+    // Exact wing outlines matching WING_FRAMES
+    const drawFrameRect = (fk, x0, z0, rw, rd, col) => {
+      const f = WING_FRAMES[fk];
+      mmCtx.save();
+      mmCtx.translate(mx(f.x), mz(f.z));
+      mmCtx.rotate(-f.rotY);
+      mmCtx.fillStyle = col;
+      mmCtx.fillRect(x0 * 3.1, z0 * 3.0, rw * 3.1, rd * 3.0);
+      mmCtx.restore();
+    };
+    drawFrameRect('W', -3.1, -8.5, 5.4, 17.5, '#3B82F6');
+    drawFrameRect('S', -5.6, -1.8, 10.6, 3.8, '#0D9488');
+    drawFrameRect('M', -10.2, -2.6, 21.0, 4.8, '#3B82F6');
+    drawFrameRect('K', -3.4, -3.2, 6.8, 5.4, '#10B981');
+    drawFrameRect('A', -2.6, -10.8, 5.4, 22.0, '#0D9488');
 
     mmCtx.fillStyle = '#1D4ED8';
-    mmCtx.beginPath(); mmCtx.arc(mx(avatarGroup.position.x), mz(avatarGroup.position.z), 4.5, 0, Math.PI * 2); mmCtx.fill();
-    mmCtx.strokeStyle = '#FFFFFF'; mmCtx.lineWidth = 1.8; mmCtx.stroke();
+    mmCtx.beginPath();
+    mmCtx.arc(mx(avatarGroup.position.x), mz(avatarGroup.position.z), 4.2, 0, Math.PI * 2);
+    mmCtx.fill();
+    mmCtx.strokeStyle = '#FFFFFF';
+    mmCtx.lineWidth = 1.6;
+    mmCtx.stroke();
 
-    const ax = avatarGroup.position.x; const az = avatarGroup.position.z;
-    let zone = 'MIDDLE';
-    if (az > 13.5) zone = 'GATE';
-    else if (ax < -8 && az > 8) zone = 'PARKING';
-    else if (ax > 6.5) zone = 'ADMIN';
-    else if (ax < -6.5) zone = 'ENGG';
-    else if (az < -2.2) zone = 'LIFT';
-    avatarCoordsEl.textContent = zone;
+    avatarCoordsEl.textContent = activeFloor === 'ALL' ? 'G–6' : activeFloor === 'G' ? 'G' : `F${activeFloor}`;
   }
 
   // ==================== LOOP ====================
@@ -1186,9 +852,7 @@ export function initCampus3D({ onOpenHandshake }) {
     if (camGoalPos && camGoalTarget) {
       camera.position.lerp(camGoalPos, 0.09);
       controls.target.lerp(camGoalTarget, 0.09);
-      if (camera.position.distanceTo(camGoalPos) < 0.15) {
-        camGoalPos = null; camGoalTarget = null;
-      }
+      if (camera.position.distanceTo(camGoalPos) < 0.15) { camGoalPos = null; camGoalTarget = null; }
     }
     controls.update();
 
@@ -1196,22 +860,18 @@ export function initCampus3D({ onOpenHandshake }) {
       fl.group.position.y = THREE.MathUtils.lerp(fl.group.position.y, fl.targetY, 0.14);
     });
 
-    const maxLiftH = (FLOORS.length - 1) * FLOOR_HEIGHT + 0.5;
-    liftCabin.position.y = 1.0 + ((Math.sin(tAccum * 0.5) + 1) * 0.5) * maxLiftH;
+    const maxLiftH = (FLOORS.length - 1) * (FLOOR_HEIGHT + explodeAmount * 1.55);
+    liftCab.position.y = 1.0 + ((Math.sin(tAccum * 0.48) + 1) * 0.5) * maxLiftH;
 
     routeDots.forEach((d) => {
-      const p = d.curve.getPointAt((d.offset + tAccum * 0.25) % 1);
-      d.mesh.position.set(p.x, 0.24, p.z);
+      const p = d.curve.getPointAt((d.offset + tAccum * 0.22) % 1);
+      d.mesh.position.set(p.x, 0.26, p.z);
     });
-
-    if (destPinGroup) {
-      destPinGroup.children[1].position.y = 1.65 + Math.sin(tAccum * 3.0) * 0.12;
-    }
 
     if (walkTargetRingTimer > 0) {
       walkTargetRingTimer -= dt;
-      walkTargetRing.scale.set(1 + (1.1 - walkTargetRingTimer) * 0.65, 1 + (1.1 - walkTargetRingTimer) * 0.65, 1);
-      walkTargetRingMat.opacity = Math.max(0, walkTargetRingTimer * 0.65);
+      walkTargetRing.scale.set(1 + (1.1 - walkTargetRingTimer) * 0.6, 1 + (1.1 - walkTargetRingTimer) * 0.6, 1);
+      walkTargetRingMat.opacity = Math.max(0, walkTargetRingTimer * 0.6);
     } else {
       walkTargetRingMat.opacity = 0;
     }
@@ -1224,11 +884,9 @@ export function initCampus3D({ onOpenHandshake }) {
 
     if (vx !== 0 || vz !== 0) {
       isWalkingRoute = false; clickWalkTarget = null;
-      btnWalk.innerHTML = '<span>▶ Walk There</span>';
       const len = Math.hypot(vx, vz);
-      avatarGroup.position.x = THREE.MathUtils.clamp(avatarGroup.position.x + (vx / len) * 11 * dt, -20, 20);
-      avatarGroup.position.z = THREE.MathUtils.clamp(avatarGroup.position.z + (vz / len) * 11 * dt, -16, 18.5);
-      avatarGroup.position.y = 0.1;
+      avatarGroup.position.x = THREE.MathUtils.clamp(avatarGroup.position.x + (vx / len) * 11 * dt, -24, 20);
+      avatarGroup.position.z = THREE.MathUtils.clamp(avatarGroup.position.z + (vz / len) * 11 * dt, -20, 22);
     } else if (clickWalkTarget) {
       const dx = clickWalkTarget.x - avatarGroup.position.x;
       const dz = clickWalkTarget.z - avatarGroup.position.z;
@@ -1238,7 +896,6 @@ export function initCampus3D({ onOpenHandshake }) {
         const step = Math.min(dist, 11 * dt);
         avatarGroup.position.x += (dx / dist) * step;
         avatarGroup.position.z += (dz / dist) * step;
-        avatarGroup.position.y = 0.1 + Math.abs(Math.sin(tAccum * 12)) * 0.1;
       }
     } else if (isWalkingRoute && routeCurve) {
       walkProgress += dt * 0.2;
@@ -1248,7 +905,7 @@ export function initCampus3D({ onOpenHandshake }) {
         showToast(`Reached ${activeDest.name}!`);
       }
       const p = routeCurve.getPointAt(walkProgress);
-      avatarGroup.position.set(p.x, 0.1, p.z);
+      avatarGroup.position.set(p.x, 0.05, p.z);
     }
 
     drawMinimap();
@@ -1269,20 +926,9 @@ export function initCampus3D({ onOpenHandshake }) {
 
   return {
     setActive(v) { active = v; if (v) handleResize(); },
-    setTheme(light) {
-      isLightMode = light;
-      const bgHex = light ? 0xe3ebf4 : 0x0b1220;
-      scene.background = new THREE.Color(bgHex);
-      scene.fog = new THREE.FogExp2(bgHex, light ? 0.0042 : 0.009);
-      groundMat.color.setHex(light ? 0xecf1f6 : 0x162235);
-      plinthMat.color.setHex(light ? 0xcbd5e1 : 0x0f172a);
-      roadMat.color.setHex(light ? 0x475569 : 0x0c1322);
-      hemiLight.intensity = light ? 1.2 : 0.9;
-      dirLight.intensity = light ? 1.35 : 1.75;
-    },
     jumpToDestination(destId) {
       const found = DESTINATIONS.find((d) => d.id === destId);
-      if (found) selectDestination(found, true);
+      if (found) selectDestination(found);
     },
   };
 }
