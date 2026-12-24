@@ -954,54 +954,114 @@ export function initCampus3D({ onOpenHandshake }) {
   });
   function moveCamera(pos, target) { camGoalPos = pos; camGoalTarget = target; }
 
-  // Info Card
+  // Info Card (clean one-click floor jumper + auto-close so floor plan is never covered!)
   function openInfoCard(ud) {
     buildingCard.classList.remove('hidden');
     if (ud.type === 'room') {
-      const catColors = { eng: '#2563EB', arts: '#F97316', admin: '#0D9488', access: '#10B981', util: '#64748B' };
-      const col = catColors[ud.cat] || '#2563EB';
+      const catColors = { eng: '#5B84D7', arts: '#E28A5B', admin: '#4EA599', access: '#58B080', util: '#8B98AB' };
+      const col = catColors[ud.cat] || '#5B84D7';
       buildingCardContent.innerHTML = `
         <div class="bc-head">
-          <div class="bc-icon" style="background:${col}18;border:1.5px solid ${col};color:${col};font-family:var(--font-mono);font-weight:800;font-size:13px;padding:0 6px;">${ud.roomNo}</div>
+          <div class="bc-icon" style="background:${col}20;border:1.5px solid ${col};color:${col};font-family:var(--font-mono);font-weight:800;font-size:13px;padding:0 6px;">${ud.roomNo}</div>
           <div><div class="bc-title">${ud.roomLabel}</div><div class="bc-sub">${ud.floorName} · ${ud.wing}</div></div>
         </div>
-        <div class="bc-desc">Directly from the approved VPPCOE&amp;VA blueprint (CE/2828/BPES/AL).</div>`;
+        <div class="bc-desc">From approved VPPCOE&amp;VA blueprint (CE/2828/BPES/AL).</div>
+        <button id="cardBackExtBtn" class="secondary-btn sm" style="width:100%;">← Back to Full Exterior</button>`;
+      document.getElementById('cardBackExtBtn').addEventListener('click', () => {
+        buildingCard.classList.add('hidden');
+        setFloor('ALL', true);
+      });
     } else {
       buildingCardContent.innerHTML = `
         <div class="bc-head">
-          <div class="bc-icon" style="background:rgba(124,32,35,0.12);border:1.5px solid #7C2023;color:#7C2023;font-family:var(--font-mono);font-weight:800;font-size:13px;">G+6</div>
+          <div class="bc-icon" style="background:rgba(176,90,99,0.14);border:1.5px solid #B05A63;color:#B05A63;font-family:var(--font-mono);font-weight:800;font-size:13px;">G+6</div>
           <div><div class="bc-title">${ud.title}</div><div class="bc-sub">VPPCOE&amp;VA · Sion, Mumbai</div></div>
         </div>
         <div class="bc-desc">${ud.desc}</div>
+        <div style="font-family:var(--font-mono);font-size:9.5px;font-weight:700;color:var(--text-muted);letter-spacing:0.08em;margin-bottom:6px;">JUMP TO FLOOR PLAN</div>
+        <div style="display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin-bottom:9px;">
+          ${FLOORS.map((f) => `<button class="fl-pill card-fl-jump" data-fl="${f.id}" style="padding:6px 0;background:${f.color}22;border-color:${f.color}88;color:var(--text);">${f.id}</button>`).join('')}
+        </div>
         <button id="cardOpenBpBtn" class="primary-btn sm" style="width:100%;">Open Floor Plan (G–6) →</button>`;
-      document.getElementById('cardOpenBpBtn').addEventListener('click', () => setFloor('G', true));
+
+      buildingCardContent.querySelectorAll('.card-fl-jump').forEach((btn) => {
+        btn.addEventListener('click', (ev) => {
+          ev.stopPropagation();
+          const fid = btn.dataset.fl;
+          buildingCard.classList.add('hidden');
+          stopFloorTour();
+          setFloor(fid, true);
+          showToast(`Opened ${fid === 'G' ? 'Ground Floor' : 'Floor ' + fid} blueprint`);
+        });
+      });
+
+      document.getElementById('cardOpenBpBtn').addEventListener('click', (ev) => {
+        ev.stopPropagation();
+        buildingCard.classList.add('hidden');
+        stopFloorTour();
+        setFloor('G', true);
+        showToast('Opened Ground Floor blueprint (use left › arrow for more)');
+      });
     }
   }
-  closeBuildingCard.addEventListener('click', () => buildingCard.classList.add('hidden'));
+  closeBuildingCard.addEventListener('click', (ev) => {
+    ev.stopPropagation();
+    buildingCard.classList.add('hidden');
+  });
+  window.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') buildingCard.classList.add('hidden');
+  });
 
-  // Raycast click
+  // Helper: find wing metadata on hit mesh or any parent group
+  function findHitInfo(obj) {
+    let cur = obj;
+    while (cur) {
+      if (cur.userData && (cur.userData.type === 'wing' || cur.userData.type === 'room')) {
+        return cur.userData;
+      }
+      cur = cur.parent;
+    }
+    return null;
+  }
+
+  // Copy wing metadata onto every building block group so stair towers/awnings/solar roofs are ALL clickable!
+  exteriorGroup.children.forEach((grp) => {
+    const main = grp.children.find((ch) => ch.userData && ch.userData.type === 'wing');
+    if (main) grp.userData = main.userData;
+  });
+
+  // Raycast click (reliable on mouse, trackpad & phone taps!)
   const raycaster = new THREE.Raycaster();
   const pointer = new THREE.Vector2();
   let downPos = { x: 0, y: 0 };
   renderer.domElement.addEventListener('pointerdown', (e) => { downPos = { x: e.clientX, y: e.clientY }; });
   renderer.domElement.addEventListener('pointerup', (e) => {
-    if (Math.hypot(e.clientX - downPos.x, e.clientY - downPos.y) > 6 || e.button !== 0) return;
+    if (e.target !== renderer.domElement) return;
+    if (Math.hypot(e.clientX - downPos.x, e.clientY - downPos.y) > 10 || e.button !== 0) return;
     const rect = renderer.domElement.getBoundingClientRect();
     pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
     pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
     raycaster.setFromCamera(pointer, camera);
 
-    const targets = exteriorGroup.visible ? clickableObjects : clickableRooms.filter((m) => {
-      let c = m; while (c) { if (!c.visible) return false; c = c.parent; } return true;
-    });
-    const hits = raycaster.intersectObjects(targets, false);
-    if (hits.length) { openInfoCard(hits[0].object.userData); return; }
+    if (exteriorGroup.visible) {
+      const extHits = raycaster.intersectObjects(exteriorGroup.children, true);
+      for (const h of extHits) {
+        const info = findHitInfo(h.object);
+        if (info) { openInfoCard(info); return; }
+      }
+    } else {
+      const visRooms = clickableRooms.filter((m) => {
+        let c = m; while (c) { if (!c.visible) return false; c = c.parent; } return true;
+      });
+      const rHits = raycaster.intersectObjects(visRooms, false);
+      if (rHits.length) { openInfoCard(rHits[0].object.userData); return; }
+    }
 
     const gHits = raycaster.intersectObjects(walkableGround, false);
     if (gHits.length) {
       const pt = gHits[0].point;
-      clickWalkTarget = new THREE.Vector3(THREE.MathUtils.clamp(pt.x, -30, 30), 0.1, THREE.MathUtils.clamp(pt.z, -20, 34));
-      walkTargetRing.position.set(clickWalkTarget.x, 0.15, clickWalkTarget.z);
+      clickWalkTarget = new THREE.Vector3(THREE.MathUtils.clamp(pt.x, -30, 30), blueprintGroup.visible ? activeRouteY : 0.1, THREE.MathUtils.clamp(pt.z, -20, 34));
+      walkTargetRing.position.set(clickWalkTarget.x, blueprintGroup.visible ? activeRouteY : 0.15, clickWalkTarget.z);
       walkTargetRingTimer = 1.1;
     }
   });

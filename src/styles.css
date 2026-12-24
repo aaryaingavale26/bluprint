@@ -854,15 +854,26 @@ kbd {
   position: absolute;
   top: 12px;
   right: 12px;
-  width: 28px;
-  height: 28px;
+  width: 30px;
+  height: 30px;
   border-radius: 50%;
-  border: 1px solid var(--border);
+  border: 1px solid var(--border-strong);
   background: var(--bg-input);
   color: var(--text);
   font-size: 18px;
   line-height: 1;
   cursor: pointer;
+  z-index: 3;
+  display: grid;
+  place-items: center;
+  transition: background 0.16s ease, transform 0.16s ease;
+}
+
+.card-close:hover {
+  background: #FEE2E2;
+  border-color: #EF4444;
+  color: #DC2626;
+  transform: scale(1.08);
 }
 
 .bc-head {
