@@ -4,6 +4,7 @@
 
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
+import { GLTFExporter } from 'three/examples/jsm/exporters/GLTFExporter.js';
 import {
   DEPARTMENTS,
   FLOORS,
@@ -721,9 +722,71 @@ export function initCampus3D({ onOpenHandshake }) {
   const keys = {};
   window.addEventListener('keydown', (e) => {
     if (document.activeElement && ['INPUT', 'SELECT'].includes(document.activeElement.tagName)) return;
-    keys[e.key.toLowerCase()] = true;
+    const key = e.key.toLowerCase();
+    keys[key] = true;
+    if (key === 'e' && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) {
+      exportSceneToGLB();
+    }
   });
   window.addEventListener('keyup', (e) => { keys[e.key.toLowerCase()] = false; });
+
+  // ==================== EXPORT 3D SCENE AS .GLB (FOR WINDOWS 3D VIEWER / BLENDER) ====================
+  const exportGlbBtn = document.getElementById('exportGlbBtn');
+  let isExporting = false;
+
+  function exportSceneToGLB() {
+    if (isExporting) return;
+    isExporting = true;
+
+    // Temporarily hide 2D label sprites, grid helper, and transient click ring for a clean .glb
+    const hidden = [];
+    scene.traverse((obj) => {
+      if ((obj.isSprite || obj.type === 'GridHelper' || obj === walkTargetRing) && obj.visible) {
+        obj.visible = false;
+        hidden.push(obj);
+      }
+    });
+
+    const restore = () => {
+      hidden.forEach((obj) => { obj.visible = true; });
+      isExporting = false;
+    };
+
+    const exporter = new GLTFExporter();
+    showToast('Exporting vppcoe_campus.glb…');
+    exporter.parse(
+      scene,
+      (result) => {
+        try {
+          const blob = new Blob([result], { type: 'model/gltf-binary' });
+          const url = URL.createObjectURL(blob);
+          const link = document.createElement('a');
+          link.href = url;
+          link.download = 'vppcoe_campus.glb';
+          document.body.appendChild(link);
+          link.click();
+          document.body.removeChild(link);
+          setTimeout(() => URL.revokeObjectURL(url), 1000);
+          showToast('✓ Downloaded vppcoe_campus.glb!');
+        } catch (err) {
+          console.error('GLB download failed:', err);
+          showToast('Export failed — check console.');
+        } finally {
+          restore();
+        }
+      },
+      (err) => {
+        console.error('Export failed:', err);
+        showToast('Export failed — check console.');
+        restore();
+      },
+      { binary: true, onlyVisible: true }
+    );
+  }
+
+  if (exportGlbBtn) {
+    exportGlbBtn.addEventListener('click', exportSceneToGLB);
+  }
 
   // ==================== CLEAN DOLLHOUSE FLOOR CUTAWAY ====================
   function updateFloorVisuals() {
